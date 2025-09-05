@@ -1,0 +1,1411 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0">
+    <title>Article Writer - Enhanced with Source Verification</title>
+    <style>
+        * {
+            margin: 0;
+            padding: 0;
+            box-sizing: border-box;
+        }
+
+        body {
+            font-family: -apple-system, BlinkMacSystemFont, 'Segoe UI', Roboto, sans-serif;
+            background: linear-gradient(135deg, #667eea 0%, #764ba2 100%);
+            min-height: 100vh;
+            line-height: 1.6;
+            color: #333;
+        }
+
+        .container {
+            max-width: 1400px;
+            margin: 0 auto;
+            padding: 20px;
+        }
+
+        .header {
+            text-align: center;
+            margin-bottom: 30px;
+            padding: 30px;
+            background: rgba(255,255,255,0.95);
+            border-radius: 20px;
+            backdrop-filter: blur(10px);
+            box-shadow: 0 8px 32px rgba(0,0,0,0.1);
+        }
+
+        .header h1 {
+            font-size: 2.5em;
+            font-weight: 700;
+            background: linear-gradient(135deg, #667eea, #764ba2);
+            -webkit-background-clip: text;
+            -webkit-text-fill-color: transparent;
+            margin-bottom: 10px;
+        }
+
+        .header p {
+            font-size: 1.2em;
+            color: #666;
+        }
+
+        .status-bar {
+            background: linear-gradient(135deg, #4CAF50, #45a049);
+            color: white;
+            padding: 15px 30px;
+            border-radius: 15px;
+            margin-bottom: 25px;
+            text-align: center;
+            font-weight: 500;
+            box-shadow: 0 4px 15px rgba(76,175,80,0.3);
+            position: relative;
+            overflow: hidden;
+        }
+
+        .status-bar::before {
+            content: '';
+            position: absolute;
+            top: 0;
+            left: -100%;
+            width: 100%;
+            height: 100%;
+            background: linear-gradient(90deg, transparent, rgba(255,255,255,0.2), transparent);
+            animation: shimmer 2s infinite;
+        }
+
+        @keyframes shimmer {
+            0% { left: -100%; }
+            100% { left: 100%; }
+        }
+
+        .nav-tabs {
+            display: flex;
+            background: rgba(255,255,255,0.95);
+            border-radius: 15px;
+            padding: 8px;
+            margin-bottom: 25px;
+            box-shadow: 0 4px 20px rgba(0,0,0,0.1);
+            backdrop-filter: blur(10px);
+        }
+
+        .nav-tab {
+            flex: 1;
+            padding: 15px 25px;
+            background: none;
+            border: none;
+            cursor: pointer;
+            border-radius: 10px;
+            transition: all 0.3s ease;
+            font-weight: 500;
+            position: relative;
+            overflow: hidden;
+        }
+
+        .nav-tab.active {
+            background: linear-gradient(135deg, #667eea, #764ba2);
+            color: white;
+            transform: translateY(-2px);
+            box-shadow: 0 4px 15px rgba(102,126,234,0.4);
+        }
+
+        .nav-tab:not(.active):hover {
+            background: rgba(102,126,234,0.1);
+            transform: translateY(-1px);
+        }
+
+        .tab-content {
+            display: none;
+            background: rgba(255,255,255,0.95);
+            padding: 40px;
+            border-radius: 20px;
+            box-shadow: 0 8px 40px rgba(0,0,0,0.1);
+            backdrop-filter: blur(10px);
+        }
+
+        .tab-content.active {
+            display: block;
+            animation: fadeIn 0.5s ease;
+        }
+
+        @keyframes fadeIn {
+            from { opacity: 0; transform: translateY(20px); }
+            to { opacity: 1; transform: translateY(0); }
+        }
+
+        .form-section {
+            background: #f8f9ff;
+            padding: 30px;
+            border-radius: 15px;
+            margin-bottom: 30px;
+            border: 1px solid #e1e5f1;
+        }
+
+        .form-section h3 {
+            color: #4a54a3;
+            margin-bottom: 20px;
+            font-size: 1.4em;
+        }
+
+        .form-group {
+            margin-bottom: 20px;
+        }
+
+        .form-label {
+            display: block;
+            margin-bottom: 8px;
+            font-weight: 600;
+            color: #333;
+        }
+
+        .form-input, .form-textarea, .form-select {
+            width: 100%;
+            padding: 15px;
+            border: 2px solid #e1e5f1;
+            border-radius: 10px;
+            font-size: 16px;
+            transition: all 0.3s ease;
+            background: white;
+        }
+
+        .form-input:focus, .form-textarea:focus, .form-select:focus {
+            outline: none;
+            border-color: #667eea;
+            box-shadow: 0 0 0 3px rgba(102,126,234,0.1);
+        }
+
+        .form-textarea {
+            min-height: 120px;
+            resize: vertical;
+        }
+
+        .form-row {
+            display: grid;
+            grid-template-columns: 1fr 1fr;
+            gap: 20px;
+        }
+
+        .article-type-highlight {
+            background: #e8f4fd;
+            border: 2px solid #3498db;
+            padding: 15px;
+            border-radius: 10px;
+            margin-bottom: 20px;
+        }
+
+        .article-type-highlight h4 {
+            color: #2980b9;
+            margin-bottom: 10px;
+        }
+
+        .custom-word-count {
+            background: #fff3cd;
+            border: 2px solid #ffc107;
+            padding: 15px;
+            border-radius: 10px;
+            margin-top: 10px;
+        }
+
+        .word-count-preview {
+            background: #e8f4fd;
+            padding: 10px;
+            border-radius: 5px;
+            margin-top: 10px;
+            font-size: 0.9em;
+            color: #2980b9;
+        }
+
+        .btn {
+            padding: 15px 30px;
+            background: linear-gradient(135deg, #667eea, #764ba2);
+            color: white;
+            border: none;
+            border-radius: 12px;
+            cursor: pointer;
+            font-size: 16px;
+            font-weight: 600;
+            transition: all 0.3s ease;
+            position: relative;
+            overflow: hidden;
+        }
+
+        .btn:hover:not(:disabled) {
+            transform: translateY(-2px);
+            box-shadow: 0 8px 25px rgba(102,126,234,0.3);
+        }
+
+        .btn:disabled {
+            opacity: 0.6;
+            cursor: not-allowed;
+            transform: none;
+        }
+
+        .btn-large {
+            padding: 18px 40px;
+            font-size: 18px;
+        }
+
+        .btn-secondary {
+            background: linear-gradient(135deg, #6c757d, #5a6268);
+        }
+
+        .btn-success {
+            background: linear-gradient(135deg, #28a745, #20c997);
+        }
+
+        .btn-danger {
+            background: linear-gradient(135deg, #dc3545, #c82333);
+        }
+
+        .result-card {
+            background: white;
+            border-radius: 15px;
+            padding: 25px;
+            margin-bottom: 20px;
+            box-shadow: 0 4px 20px rgba(0,0,0,0.08);
+            border: 1px solid #f0f2f5;
+            transition: all 0.3s ease;
+        }
+
+        .result-card:hover {
+            transform: translateY(-3px);
+            box-shadow: 0 8px 30px rgba(0,0,0,0.12);
+        }
+
+        .result-header {
+            display: flex;
+            justify-content: space-between;
+            align-items: flex-start;
+            margin-bottom: 15px;
+            padding-bottom: 15px;
+            border-bottom: 2px solid #f8f9fa;
+        }
+
+        .result-header h4 {
+            color: #4a54a3;
+            font-size: 1.3em;
+        }
+
+        .status-badge {
+            padding: 8px 16px;
+            border-radius: 20px;
+            font-size: 14px;
+            font-weight: 600;
+            text-transform: uppercase;
+        }
+
+        .status-writing { background: #cce5ff; color: #004085; }
+        .status-completed { background: #d4edda; color: #155724; }
+        .status-failed { background: #f8d7da; color: #721c24; }
+        .status-running { background: #e2e3e5; color: #495057; }
+
+        .progress-bar {
+            width: 100%;
+            height: 10px;
+            background: #e9ecef;
+            border-radius: 20px;
+            overflow: hidden;
+            margin: 15px 0;
+        }
+
+        .progress-fill {
+            height: 100%;
+            background: linear-gradient(90deg, #667eea, #764ba2);
+            border-radius: 20px;
+            transition: width 0.5s ease;
+            position: relative;
+        }
+
+        .progress-fill::after {
+            content: '';
+            position: absolute;
+            top: 0;
+            left: 0;
+            bottom: 0;
+            right: 0;
+            background: linear-gradient(45deg, transparent 35%, rgba(255,255,255,0.3) 50%, transparent 65%);
+            animation: progressShine 2s infinite;
+        }
+
+        @keyframes progressShine {
+            0% { transform: translateX(-100%); }
+            100% { transform: translateX(100%); }
+        }
+
+        .sources-section {
+            background: #f0f8ff;
+            padding: 20px;
+            border-radius: 10px;
+            margin-top: 15px;
+            border-left: 4px solid #3498db;
+        }
+
+        .source-item {
+            margin: 10px 0;
+            padding: 10px;
+            background: white;
+            border-radius: 5px;
+            border-left: 3px solid #3498db;
+        }
+
+        .source-title {
+            font-weight: 600;
+            color: #2c3e50;
+        }
+
+        .source-url {
+            color: #3498db;
+            font-size: 0.9em;
+            word-break: break-all;
+        }
+
+        .log-container {
+            background: #1a1a1a;
+            color: #00ff41;
+            padding: 25px;
+            border-radius: 15px;
+            font-family: 'Monaco', 'Consolas', monospace;
+            font-size: 14px;
+            max-height: 500px;
+            overflow-y: auto;
+            margin-bottom: 20px;
+            box-shadow: inset 0 2px 10px rgba(0,0,0,0.3);
+        }
+
+        .log-entry {
+            margin: 8px 0;
+            padding: 8px;
+            border-left: 3px solid #00ff41;
+            padding-left: 15px;
+            animation: logFadeIn 0.5s ease;
+        }
+
+        @keyframes logFadeIn {
+            from { opacity: 0; transform: translateX(-20px); }
+            to { opacity: 1; transform: translateX(0); }
+        }
+
+        .log-entry.claude { border-left-color: #ff6b6b; color: #ff6b6b; }
+        .log-entry.system { border-left-color: #4ecdc4; color: #4ecdc4; }
+        .log-entry.error { border-left-color: #ff4757; color: #ff4757; }
+
+        .rag-section {
+            background: #f0f8ff;
+            padding: 25px;
+            border-radius: 15px;
+            margin-bottom: 25px;
+            border: 1px solid #b3d9ff;
+        }
+
+        .rag-stats {
+            display: grid;
+            grid-template-columns: repeat(auto-fit, minmax(200px, 1fr));
+            gap: 15px;
+            margin-top: 15px;
+        }
+
+        .stat-card {
+            background: white;
+            padding: 20px;
+            border-radius: 10px;
+            text-align: center;
+            box-shadow: 0 2px 10px rgba(0,0,0,0.05);
+        }
+
+        .stat-number {
+            font-size: 2em;
+            font-weight: bold;
+            color: #667eea;
+        }
+
+        .message {
+            padding: 15px 20px;
+            border-radius: 10px;
+            margin: 15px 0;
+            position: relative;
+            animation: messageSlide 0.5s ease;
+        }
+
+        @keyframes messageSlide {
+            from { opacity: 0; transform: translateY(-10px); }
+            to { opacity: 1; transform: translateY(0); }
+        }
+
+        .message-success { 
+            background: linear-gradient(135deg, #d4edda, #c3e6cb); 
+            color: #155724; 
+            border-left: 4px solid #28a745;
+        }
+        .message-error { 
+            background: linear-gradient(135deg, #f8d7da, #f5c6cb); 
+            color: #721c24; 
+            border-left: 4px solid #dc3545;
+        }
+        .message-info { 
+            background: linear-gradient(135deg, #d1ecf1, #bee5eb); 
+            color: #0c5460; 
+            border-left: 4px solid #17a2b8;
+        }
+
+        .loading {
+            text-align: center;
+            padding: 40px;
+            color: #666;
+        }
+
+        .spinner {
+            border: 4px solid #f3f3f3;
+            border-top: 4px solid #667eea;
+            border-radius: 50%;
+            width: 50px;
+            height: 50px;
+            animation: spin 1s linear infinite;
+            margin: 0 auto 20px;
+        }
+
+        @keyframes spin {
+            0% { transform: rotate(0deg); }
+            100% { transform: rotate(360deg); }
+        }
+
+        .modal {
+            position: fixed;
+            top: 0;
+            left: 0;
+            width: 100%;
+            height: 100%;
+            background: rgba(0,0,0,0.7);
+            z-index: 1000;
+            display: flex;
+            align-items: center;
+            justify-content: center;
+            animation: modalFadeIn 0.3s ease;
+        }
+
+        @keyframes modalFadeIn {
+            from { opacity: 0; }
+            to { opacity: 1; }
+        }
+
+        .modal-content {
+            background: white;
+            padding: 30px;
+            border-radius: 20px;
+            max-width: 95%;
+            max-height: 95%;
+            overflow-y: auto;
+            box-shadow: 0 20px 60px rgba(0,0,0,0.3);
+            animation: modalSlideIn 0.3s ease;
+        }
+
+        @keyframes modalSlideIn {
+            from { opacity: 0; transform: scale(0.9) translateY(20px); }
+            to { opacity: 1; transform: scale(1) translateY(0); }
+        }
+
+        .section-content {
+            background: #f8f9fa;
+            padding: 20px;
+            border-radius: 10px;
+            margin: 15px 0;
+            border-left: 4px solid #667eea;
+        }
+
+        .article-tab-content {
+            animation: fadeIn 0.3s ease;
+        }
+
+        .placeholder-section {
+            background: #fff3cd;
+            border: 2px dashed #ffc107;
+            padding: 15px;
+            margin: 10px 0;
+            border-radius: 5px;
+            font-style: italic;
+            color: #856404;
+        }
+
+        @media (max-width: 768px) {
+            .container {
+                padding: 10px;
+            }
+            
+            .nav-tabs {
+                flex-direction: column;
+            }
+            
+            .result-header {
+                flex-direction: column;
+                align-items: flex-start;
+                gap: 10px;
+            }
+
+            .form-row {
+                grid-template-columns: 1fr;
+            }
+        }
+    </style>
+</head>
+<body>
+    <div class="container">
+        <div class="header">
+            <h1>Enhanced Article Writer</h1>
+            <p>Source Verification System with Custom Word Count & Anti-Buzzword Generation</p>
+        </div>
+
+        <div class="status-bar" id="statusBar">
+            Initializing system...
+        </div>
+
+        <div class="nav-tabs">
+            <button class="nav-tab active" onclick="showTab('articles')">Article Writer</button>
+            <button class="nav-tab" onclick="showTab('research')">Research Monitor</button>
+            <button class="nav-tab" onclick="showTab('monitor')">Live Monitor</button>
+        </div>
+
+        <!-- Article Writer Tab -->
+        <div id="articles" class="tab-content active">
+            <h2>Enhanced Article Writer</h2>
+            <p>Generate practical, specific content with source verification system and custom word counts</p>
+
+            <div class="form-section">
+                <h3>Create New Article</h3>
+                
+                <div class="article-type-highlight">
+                    <h4>🚫 Source Verification System Active</h4>
+                    <p>No more fabricated metrics or unverified claims. All content based on documented practices and verifiable sources. Get specific, practical content written like a practitioner, not a consultant.</p>
+                </div>
+
+                <div class="form-row">
+                    <div class="form-group">
+                        <label class="form-label">Article Topic *</label>
+                        <input type="text" class="form-input" id="articleTopic" placeholder="e.g., The Future of Remote Work in 2025">
+                    </div>
+                    
+                    <div class="form-group">
+                        <label class="form-label">Article Type *</label>
+                        <select class="form-select" id="articleType">
+                            <option value="comprehensive_guide">Comprehensive Guide</option>
+                            <option value="opinion_piece">Opinion Piece</option>
+                            <option value="case_study_analysis">Case Study Analysis</option>
+                            <option value="trend_analysis">Trend Analysis</option>
+                            <option value="how_to_guide">How-to Guide</option>
+                            <option value="thought_leadership">Thought Leadership</option>
+                            <option value="industry_insights">Industry Insights</option>
+                            <option value="comparison_review">Comparison & Review</option>
+                        </select>
+                    </div>
+                </div>
+
+                <div class="form-row">
+                    <div class="form-group">
+                        <label class="form-label">Target Audience *</label>
+                        <select class="form-select" id="articleAudience">
+                            <option value="Business Leaders">Business Leaders</option>
+                            <option value="Industry Professionals" selected>Industry Professionals</option>
+                            <option value="Technical Experts">Technical Experts</option>
+                            <option value="General Public">General Public</option>
+                        </select>
+                    </div>
+                    
+                    <div class="form-group">
+                        <label class="form-label">Content Generation *</label>
+                        <select class="form-select" id="contentGeneration">
+                            <option value="framework_with_placeholders" selected>Framework + Placeholders (70% generated)</option>
+                            <option value="partial_sections">Partial Sections (60% generated)</option>
+                            <option value="outline_with_starters">Detailed Outline + Section Starters</option>
+                        </select>
+                    </div>
+                </div>
+
+                <div class="form-group">
+                    <label class="form-label">Article Length *</label>
+                    <select class="form-select" id="articleLength" onchange="updateWordCountDisplay()">
+                        <option value="short">Short (800-1,200 words)</option>
+                        <option value="medium" selected>Medium (1,200-1,800 words)</option>
+                        <option value="long">Long (1,800-2,500 words)</option>
+                        <option value="extended">Extended (2,500-3,500 words)</option>
+                        <option value="custom">Custom Word Count</option>
+                    </select>
+                    <div id="wordCountPreview" class="word-count-preview" style="display: none;"></div>
+                </div>
+
+                <div class="form-group" id="customWordCountGroup" style="display: none;">
+                    <div class="custom-word-count">
+                        <label class="form-label">Target Word Count</label>
+                        <input type="number" class="form-input" id="customWordCount" 
+                               min="500" max="5000" step="50" placeholder="e.g., 2000"
+                               onchange="updateCustomWordCountPreview()">
+                        <small style="color: #856404; display: block; margin-top: 5px;">
+                            Framework will generate ~70% of this target. Range: 500-5000 words.
+                        </small>
+                        <div id="customWordCountPreview" style="margin-top: 10px; font-weight: 600;"></div>
+                    </div>
+                </div>
+
+                <div class="form-group">
+                    <label class="form-label">Key Angle/Topic Focus *</label>
+                    <textarea class="form-textarea" id="articleAngle" placeholder="Specify your unique angle or specific aspect you want to focus on. This helps narrow the topic and provides direction for the AI-generated framework.
+
+Example: 'Focus on how remote work is shifting from location flexibility to outcome-driven performance management, with emphasis on new management techniques'"></textarea>
+                </div>
+
+                <div class="form-group">
+                    <label style="display: flex; align-items: center; gap: 10px;">
+                        <input type="checkbox" id="articleSEO" checked>
+                        <span>Include SEO optimization & source citations</span>
+                    </label>
+                </div>
+
+                <button class="btn btn-large" onclick="createArticle()" id="articleBtn">Generate Article Framework</button>
+            </div>
+
+            <div id="articleResults">
+                <h3>Your Article Sessions</h3>
+                <div id="articleList">
+                    <div class="loading">
+                        <div class="spinner"></div>
+                        <p>Loading article sessions...</p>
+                    </div>
+                </div>
+            </div>
+        </div>
+
+        <!-- Research Monitor Tab -->
+        <div id="research" class="tab-content">
+            <h2>Automatic Research System with Source Verification</h2>
+            <p>AI automatically researches topics, builds context, and tracks all sources for verification</p>
+
+            <div class="rag-section">
+                <h3>Research System Statistics</h3>
+                <div id="researchStats">
+                    <div class="loading">
+                        <div class="spinner"></div>
+                        <p>Loading research statistics...</p>
+                    </div>
+                </div>
+            </div>
+
+            <div class="form-section">
+                <h3>Enhanced Research Features</h3>
+                <div class="section-content">
+                    <h4>Source Verification & Citation Tracking</h4>
+                    <ol>
+                        <li><strong>Automatic Source Collection:</strong> All web search results are tracked and linked</li>
+                        <li><strong>Reference Verification:</strong> Source URLs and titles provided for fact-checking</li>
+                        <li><strong>Citation Integration:</strong> Sources automatically included in article metadata</li>
+                        <li><strong>Claim Verification:</strong> All specific metrics and statistics require source backing</li>
+                        <li><strong>Research Audit Trail:</strong> Complete record of all research queries and results</li>
+                    </ol>
+                </div>
+                
+                <div class="section-content">
+                    <h4>Research Categories Automatically Managed:</h4>
+                    <div class="rag-stats">
+                        <div class="stat-card">
+                            <h4>Industry Knowledge</h4>
+                            <p>Market conditions, trends, opportunities with verified sources</p>
+                        </div>
+                        <div class="stat-card">
+                            <h4>Audience Insights</h4>
+                            <p>Demographics, preferences, pain points with citations</p>
+                        </div>
+                        <div class="stat-card">
+                            <h4>Content Intelligence</h4>
+                            <p>Effective formats, trending approaches with references</p>
+                        </div>
+                        <div class="stat-card">
+                            <h4>Verification Protocols</h4>
+                            <p>Source checking, claim validation, fact verification</p>
+                        </div>
+                    </div>
+                </div>
+
+                <button class="btn" onclick="loadResearchStats()">Refresh Research Stats</button>
+            </div>
+        </div>
+
+        <!-- Live Monitor Tab -->
+        <div id="monitor" class="tab-content">
+            <h2>Live Background Monitor</h2>
+            <p>Watch Claude work in real-time - source verification framework generation with citation tracking</p>
+
+            <div style="display: flex; justify-content: space-between; align-items: center; margin-bottom: 20px;">
+                <h3>Active Processes</h3>
+                <div>
+                    <button class="btn btn-secondary" onclick="refreshMonitor()">Refresh</button>
+                    <button class="btn" onclick="toggleAutoRefresh()" id="autoRefreshBtn">Auto-refresh: ON</button>
+                </div>
+            </div>
+
+            <div id="processStatus">
+                <div class="loading">
+                    <div class="spinner"></div>
+                    <p>Loading process status...</p>
+                </div>
+            </div>
+
+            <h3 style="margin: 30px 0 15px 0;">Live Activity Log</h3>
+            <div class="log-container" id="activityLog">
+                <div class="loading">
+                    <div class="spinner"></div>
+                    <p>Loading activity logs...</p>
+                </div>
+            </div>
+        </div>
+    </div>
+
+    <script>
+        const API_BASE = 'http://localhost:8000';
+        let autoRefresh = true;
+        let refreshInterval;
+
+        // Initialize app
+        document.addEventListener('DOMContentLoaded', async function() {
+            await checkSystemStatus();
+            await loadArticles();
+            await loadResearchStats();
+            await loadProcessMonitor();
+            
+            startAutoRefresh();
+        });
+
+        // System status
+        async function checkSystemStatus() {
+            try {
+                const response = await fetch(`${API_BASE}/health`);
+                const data = await response.json();
+                
+                const statusBar = document.getElementById('statusBar');
+                if (data.system_available) {
+                    statusBar.innerHTML = '✅ Claude Direct API Active - Source verification system with custom word count support';
+                    statusBar.style.background = 'linear-gradient(135deg, #28a745, #20c997)';
+                } else {
+                    statusBar.innerHTML = '⚠️ Simulation Mode - Add ANTHROPIC_API_KEY for full functionality';
+                    statusBar.style.background = 'linear-gradient(135deg, #ffc107, #e0a800)';
+                }
+            } catch (error) {
+                const statusBar = document.getElementById('statusBar');
+                statusBar.innerHTML = '❌ Connection Error - Check if server is running';
+                statusBar.style.background = 'linear-gradient(135deg, #dc3545, #c82333)';
+            }
+        }
+
+        // Tab management
+        function showTab(tabName) {
+            document.querySelectorAll('.tab-content').forEach(tab => {
+                tab.classList.remove('active');
+            });
+            document.querySelectorAll('.nav-tab').forEach(tab => {
+                tab.classList.remove('active');
+            });
+
+            document.getElementById(tabName).classList.add('active');
+            event.target.classList.add('active');
+
+            if (tabName === 'articles') loadArticles();
+            if (tabName === 'research') loadResearchStats();
+            if (tabName === 'monitor') loadProcessMonitor();
+        }
+
+        // Word count display management
+        function updateWordCountDisplay() {
+            const lengthSelect = document.getElementById('articleLength');
+            const customGroup = document.getElementById('customWordCountGroup');
+            const previewDiv = document.getElementById('wordCountPreview');
+            
+            if (lengthSelect.value === 'custom') {
+                customGroup.style.display = 'block';
+                previewDiv.style.display = 'none';
+            } else {
+                customGroup.style.display = 'none';
+                previewDiv.style.display = 'block';
+                
+                // Show preview of framework words for selected length
+                const ranges = {
+                    'short': '~700 framework words (70% of 1,000)',
+                    'medium': '~1,050 framework words (70% of 1,500)',
+                    'long': '~1,540 framework words (70% of 2,200)',
+                    'extended': '~2,100 framework words (70% of 3,000)'
+                };
+                
+                previewDiv.textContent = ranges[lengthSelect.value] || '';
+            }
+        }
+
+        function updateCustomWordCountPreview() {
+            const customInput = document.getElementById('customWordCount');
+            const previewDiv = document.getElementById('customWordCountPreview');
+            
+            if (customInput.value && customInput.value >= 500 && customInput.value <= 5000) {
+                const frameworkWords = Math.floor(customInput.value * 0.7);
+                const placeholderWords = customInput.value - frameworkWords;
+                previewDiv.innerHTML = `
+                    <span style="color: #28a745;">Framework: ~${frameworkWords} words</span> + 
+                    <span style="color: #ffc107;">Your insights: ~${placeholderWords} words</span>
+                `;
+                previewDiv.style.color = '#2980b9';
+            } else if (customInput.value) {
+                previewDiv.textContent = 'Please enter a value between 500-5000';
+                previewDiv.style.color = '#dc3545';
+            } else {
+                previewDiv.textContent = '';
+            }
+        }
+
+        // Article functions
+        async function createArticle() {
+            const topic = document.getElementById('articleTopic').value.trim();
+            const articleType = document.getElementById('articleType').value;
+            const audience = document.getElementById('articleAudience').value;
+            const length = document.getElementById('articleLength').value;
+            const angle = document.getElementById('articleAngle').value.trim();
+            const contentGeneration = document.getElementById('contentGeneration').value;
+            const includeSEO = document.getElementById('articleSEO').checked;
+            
+            // Handle custom word count
+            let customWordCount = null;
+            if (length === 'custom') {
+                const customValue = parseInt(document.getElementById('customWordCount').value);
+                if (!customValue || customValue < 500 || customValue > 5000) {
+                    showMessage('Please enter a valid custom word count (500-5000)', 'error');
+                    return;
+                }
+                customWordCount = customValue;
+            }
+
+            if (!topic || !angle) {
+                showMessage('Please fill in topic and key angle', 'error');
+                return;
+            }
+
+            const btn = document.getElementById('articleBtn');
+            btn.disabled = true;
+            btn.textContent = 'Generating Article Framework...';
+
+            try {
+                const requestBody = {
+                    topic, 
+                    article_type: articleType,
+                    target_audience: audience, 
+                    target_length: length,
+                    key_angle: angle,
+                    content_generation: contentGeneration,
+                    include_seo: includeSEO
+                };
+                
+                // Add custom word count if specified
+                if (customWordCount) {
+                    requestBody.custom_word_count = customWordCount;
+                }
+                
+                const response = await fetch(`${API_BASE}/api/article/create`, {
+                    method: 'POST',
+                    headers: { 'Content-Type': 'application/json' },
+                    body: JSON.stringify(requestBody)
+                });
+
+                const data = await response.json();
+                if (data.success) {
+                    const wordCountMsg = customWordCount ? 
+                        `targeting ${customWordCount} words` : 
+                        `${length} length`;
+                    showMessage(`Article framework generation started (${wordCountMsg})! Source verification system active.`, 'success');
+                    clearArticleForm();
+                    setTimeout(loadArticles, 1000);
+                } else {
+                    throw new Error(data.detail || 'Article creation failed');
+                }
+            } catch (error) {
+                showMessage(`Error: ${error.message}`, 'error');
+            } finally {
+                btn.disabled = false;
+                btn.textContent = 'Generate Article Framework';
+            }
+        }
+
+        function clearArticleForm() {
+            document.getElementById('articleTopic').value = '';
+            document.getElementById('articleType').value = 'comprehensive_guide';
+            document.getElementById('articleAudience').value = 'Industry Professionals';
+            document.getElementById('articleLength').value = 'medium';
+            document.getElementById('articleAngle').value = '';
+            document.getElementById('contentGeneration').value = 'framework_with_placeholders';
+            document.getElementById('articleSEO').checked = true;
+            document.getElementById('customWordCount').value = '';
+            updateWordCountDisplay();
+        }
+
+        async function loadArticles() {
+            try {
+                const response = await fetch(`${API_BASE}/api/articles`);
+                const data = await response.json();
+                
+                if (data.success) {
+                    renderArticles(data.articles);
+                }
+            } catch (error) {
+                document.getElementById('articleList').innerHTML = '<p>Error loading articles</p>';
+            }
+        }
+
+        function renderArticles(articles) {
+            const list = document.getElementById('articleList');
+            
+            if (articles.length === 0) {
+                list.innerHTML = `
+                    <div style="text-align: center; padding: 40px; color: #666;">
+                        <h3>No articles yet</h3>
+                        <p>Create your first source-verified article framework!</p>
+                    </div>
+                `;
+                return;
+            }
+
+            list.innerHTML = articles.map(article => `
+                <div class="result-card">
+                    <div class="result-header">
+                        <div>
+                            <h4>${article.topic}</h4>
+                            <p><strong>Type:</strong> ${article.article_type?.replace('_', ' ') || article.target_length} | <strong>Audience:</strong> ${article.target_audience}</p>
+                            <p><strong>Generation:</strong> ${article.content_generation?.replace('_', ' ') || 'Standard'}${article.custom_word_count ? ` | Custom: ${article.custom_word_count} words` : ''}</p>
+                            <p><strong>Created:</strong> ${new Date(article.created).toLocaleString()}</p>
+                        </div>
+                        <span class="status-badge status-${article.status}">${article.status}</span>
+                    </div>
+                    <div class="progress-bar">
+                        <div class="progress-fill" style="width: ${article.progress}%"></div>
+                    </div>
+                    <p><strong>Progress:</strong> ${article.progress}%</p>
+                    <p><strong>Angle:</strong> ${article.key_angle.substring(0, 100)}...</p>
+                    ${article.status === 'completed' ? 
+                        `<button class="btn" onclick="viewArticle('${article.id}')">View Article Framework</button>` : 
+                        '<p><em>Generating source-verified framework... check Live Monitor</em></p>'
+                    }
+                </div>
+            `).join('');
+        }
+
+        // Research Monitoring Functions
+        async function loadResearchStats() {
+            try {
+                const response = await fetch(`${API_BASE}/api/research/stats`);
+                const data = await response.json();
+                
+                if (data.success) {
+                    renderResearchStats(data.stats);
+                } else {
+                    document.getElementById('researchStats').innerHTML = '<p>Automatic research system not available</p>';
+                }
+            } catch (error) {
+                document.getElementById('researchStats').innerHTML = '<p>Error loading research stats</p>';
+            }
+        }
+
+        function renderResearchStats(stats) {
+            const systemInfo = stats._system || {};
+            const webSearchInfo = stats.web_search_research || {};
+            delete stats._system;
+            delete stats.web_search_research;
+
+            let html = `
+                <div style="background: white; padding: 20px; border-radius: 10px; margin-bottom: 15px;">
+                    <h4>Enhanced Research System Status</h4>
+                    <p><strong>Research Model:</strong> ${systemInfo.model || 'AI-powered research'}</p>
+                    <p><strong>Cached Topics:</strong> ${webSearchInfo.cached_search_topics || 0}</p>
+                    <p><strong>Web Search Available:</strong> ${webSearchInfo.web_search_available ? 'Yes' : 'No'}</p>
+                    <p><strong>Source Tracking:</strong> Enabled with full citation support</p>
+                    <p><strong>Source Verification System:</strong> Active - All claims require backing</p>
+                    <p><strong>Total Sources Tracked:</strong> ${webSearchInfo.total_sources_tracked || 0}</p>
+                </div>
+                <div class="rag-stats">
+            `;
+
+            for (const [category, stat] of Object.entries(stats)) {
+                if (stat.error) {
+                    html += `
+                        <div class="stat-card">
+                            <h4>${category}</h4>
+                            <div class="stat-number">Error</div>
+                            <p>${stat.error}</p>
+                        </div>
+                    `;
+                } else {
+                    html += `
+                        <div class="stat-card">
+                            <h4>${category}</h4>
+                            <div class="stat-number">${stat.total_chunks || 0}</div>
+                            <p>verified contexts with sources</p>
+                        </div>
+                    `;
+                }
+            }
+
+            html += `
+                </div>
+                <div style="background: #e8f4fd; padding: 15px; border-radius: 8px; margin-top: 15px;">
+                    <h4>Source Verification Features</h4>
+                    <p>The system now automatically verifies all claims through web research, 
+                    tracks all sources from searches, provides full citations for verification, 
+                    generates 70% framework content with strategic placeholders for your insights, 
+                    supports custom word counts (500-5000), and includes an active source 
+                    verification system that prevents fabricated metrics and statistics.</p>
+                </div>
+            `;
+            
+            document.getElementById('researchStats').innerHTML = html;
+        }
+
+        // Monitor functions
+        async function loadProcessMonitor() {
+            await loadProcessStatus();
+            await loadActivityLogs();
+        }
+
+        async function loadProcessStatus() {
+            try {
+                const response = await fetch(`${API_BASE}/api/background/processes`);
+                const data = await response.json();
+                
+                if (data.success) {
+                    renderProcessStatus(data.processes, data.total_active);
+                }
+            } catch (error) {
+                document.getElementById('processStatus').innerHTML = '<p>Error loading processes</p>';
+            }
+        }
+
+        function renderProcessStatus(processes, totalActive) {
+            const div = document.getElementById('processStatus');
+            const processList = Object.values(processes);
+            
+            if (processList.length === 0) {
+                div.innerHTML = `
+                    <div style="text-align: center; padding: 40px; color: #666;">
+                        <h3>No active processes</h3>
+                        <p>Create an article to see activity</p>
+                    </div>
+                `;
+                return;
+            }
+
+            div.innerHTML = `
+                <div style="background: #f8f9fa; padding: 20px; border-radius: 15px; margin-bottom: 20px;">
+                    <h4>System Status: ${totalActive} Active Processes</h4>
+                    <p>Enhanced: Source verification framework generation + custom word count + citation tracking</p>
+                </div>
+                
+                ${processList.map(process => `
+                    <div class="result-card">
+                        <div class="result-header">
+                            <div>
+                                <h4>${process.type.replace('_', ' ').toUpperCase()}</h4>
+                                <p><strong>Started:</strong> ${new Date(process.started).toLocaleString()}</p>
+                            </div>
+                            <span class="status-badge status-${process.status}">${process.status}</span>
+                        </div>
+                        ${process.last_activity ? `
+                            <p><strong>Latest:</strong> ${process.last_activity.agent} - ${process.last_activity.message}</p>
+                        ` : ''}
+                    </div>
+                `).join('')}
+            `;
+        }
+
+        async function loadActivityLogs() {
+            try {
+                const response = await fetch(`${API_BASE}/api/background/logs?limit=50`);
+                const data = await response.json();
+                
+                if (data.success) {
+                    renderActivityLogs(data.logs);
+                }
+            } catch (error) {
+                document.getElementById('activityLog').innerHTML = '<div style="color: #ff4757;">Error loading logs</div>';
+            }
+        }
+
+        function renderActivityLogs(logs) {
+            const container = document.getElementById('activityLog');
+            
+            if (logs.length === 0) {
+                container.innerHTML = '<div style="color: #00ff41;">No activity yet... create content to see live progress</div>';
+                return;
+            }
+
+            container.innerHTML = logs.map(log => `
+                <div class="log-entry ${log.agent.toLowerCase()}">
+                    <strong>[${new Date(log.timestamp).toLocaleTimeString()}]</strong> 
+                    <span style="color: #ffff00;">${log.agent}:</span> 
+                    ${log.message}
+                    <span style="color: #888; font-size: 12px;">(${log.session_id})</span>
+                </div>
+            `).join('');
+            
+            container.scrollTop = container.scrollHeight;
+        }
+
+        function refreshMonitor() {
+            loadProcessMonitor();
+        }
+
+        function toggleAutoRefresh() {
+            autoRefresh = !autoRefresh;
+            const btn = document.getElementById('autoRefreshBtn');
+            btn.textContent = `Auto-refresh: ${autoRefresh ? 'ON' : 'OFF'}`;
+            
+            if (autoRefresh) {
+                startAutoRefresh();
+            } else {
+                clearInterval(refreshInterval);
+            }
+        }
+
+        function startAutoRefresh() {
+            clearInterval(refreshInterval);
+            refreshInterval = setInterval(() => {
+                if (autoRefresh && document.getElementById('monitor').classList.contains('active')) {
+                    loadProcessMonitor();
+                }
+            }, 3000);
+        }
+
+        // Enhanced Article Modal with Sources and Placeholders
+        async function viewArticle(sessionId) {
+            try {
+                const response = await fetch(`${API_BASE}/api/article/${sessionId}`);
+                const data = await response.json();
+                
+                if (data.success && data.article.result) {
+                    showEnhancedArticleModal(data.article);
+                }
+            } catch (error) {
+                showMessage('Error loading article details', 'error');
+            }
+        }
+
+        function showEnhancedArticleModal(article) {
+            const result = article.result;
+            const sources = result.sources || [];
+            
+            // Format the framework text with placeholders
+            let frameworkText = '';
+            
+            // Add title and subtitle
+            frameworkText += `${result.title || article.topic}\n\n`;
+            if (result.subtitle) {
+                frameworkText += `${result.subtitle}\n\n`;
+            }
+            
+            // Add introduction with placeholder
+            if (result.introduction) {
+                frameworkText += `${result.introduction}\n\n`;
+                frameworkText += `[PLACEHOLDER: Add your personal insight or experience that relates to the introduction]\n\n`;
+            }
+            
+            // Add all sections with placeholders
+            if (result.sections) {
+                result.sections.forEach((section, i) => {
+                    frameworkText += `${section.title}\n\n${section.content}\n\n`;
+                    frameworkText += `[PLACEHOLDER: Add your expert opinion, case study, or specific example for ${section.title}]\n\n`;
+                });
+            }
+            
+            // Add conclusion with placeholder
+            if (result.conclusion) {
+                frameworkText += `${result.conclusion}\n\n`;
+                frameworkText += `[PLACEHOLDER: Add your final thoughts, call-to-action, or future predictions]\n\n`;
+            }
+            
+            const customWordCountInfo = article.custom_word_count ? 
+                `<p><strong>🎯 Custom Word Count:</strong> ${article.custom_word_count} words (${result.word_count || 'Processing...'} framework + placeholders for your insights)</p>` : '';
+            
+            const modalContent = `
+                <div class="modal" onclick="this.remove()">
+                    <div class="modal-content" onclick="event.stopPropagation()" style="max-width: 95%; max-height: 95%;">
+                        <div style="display: flex; justify-content: space-between; align-items: center; margin-bottom: 20px; padding-bottom: 15px; border-bottom: 2px solid #eee;">
+                            <h2>${result.title || article.topic}</h2>
+                            <div>
+                                <button onclick="copyFrameworkText()" style="background: #28a745; color: white; border: none; padding: 10px 15px; border-radius: 5px; margin-right: 10px; cursor: pointer;">📋 Copy Framework</button>
+                                <button onclick="downloadFrameworkText('${article.topic}')" style="background: #17a2b8; color: white; border: none; padding: 10px 15px; border-radius: 5px; margin-right: 10px; cursor: pointer;">💾 Download</button>
+                                <button onclick="this.closest('.modal').remove()" style="background: #dc3545; color: white; border: none; padding: 10px 15px; border-radius: 5px; cursor: pointer;">✕ Close</button>
+                            </div>
+                        </div>
+                        
+                        <div style="background: #e3f2fd; padding: 15px; border-radius: 8px; margin-bottom: 20px;">
+                            <p><strong>📊 Framework Stats:</strong> ${result.word_count || 'Processing...'} words (~70% generated)</p>
+                            <p><strong>📄 Article Type:</strong> ${article.article_type?.replace('_', ' ') || 'Comprehensive Guide'}</p>
+                            <p><strong>🎯 Generation Mode:</strong> ${article.content_generation?.replace('_', ' ') || 'Framework with Placeholders'}</p>
+                            ${customWordCountInfo}
+                            <p><strong>📚 Sources Found:</strong> ${sources.length} references for verification</p>
+                            <p><strong>🔍 Source Verification System:</strong> ${result.metadata?.verification_system === 'active' ? 'Active - All claims verified' : 'Standard'}</p>
+                        </div>
+
+                        <!-- Tab Navigation -->
+                        <div style="display: flex; background: #f8f9fa; border-radius: 10px; padding: 5px; margin-bottom: 20px;">
+                            <button onclick="showArticleTab('framework')" id="frameworkTab" style="flex: 1; padding: 10px; background: #667eea; color: white; border: none; border-radius: 5px; margin-right: 5px; cursor: pointer;">📄 Framework + Placeholders</button>
+                            <button onclick="showArticleTab('sections')" id="sectionsTab" style="flex: 1; padding: 10px; background: #6c757d; color: white; border: none; border-radius: 5px; margin-right: 5px; cursor: pointer;">📑 Sections</button>
+                            <button onclick="showArticleTab('sources')" id="sourcesTab" style="flex: 1; padding: 10px; background: #6c757d; color: white; border: none; border-radius: 5px; margin-right: 5px; cursor: pointer;">🔗 Sources</button>
+                            <button onclick="showArticleTab('seo')" id="seoTab" style="flex: 1; padding: 10px; background: #6c757d; color: white; border: none; border-radius: 5px; cursor: pointer;">🔍 SEO Data</button>
+                        </div>
+
+                        <!-- Framework Tab -->
+                        <div id="frameworkContent" class="article-tab-content">
+                            <div style="background: white; padding: 25px; border-radius: 10px; border: 1px solid #ddd; font-family: Georgia, serif; line-height: 1.8; max-height: 60vh; overflow-y: auto;">
+                                <div id="articleFrameworkText" style="white-space: pre-line;">${frameworkText}</div>
+                            </div>
+                            <div style="background: #fff3cd; padding: 15px; border-radius: 8px; margin-top: 15px;">
+                                <strong>💡 Usage Instructions:</strong> This framework provides ~70% of your article content with source verification system active. 
+                                Fill in the [PLACEHOLDER] sections with your personal insights, experiences, and expert opinions to complete your unique article.
+                                All claims are verified or appropriately qualified - no fabricated metrics included.
+                            </div>
+                        </div>
+
+                        <!-- Sections Tab -->
+                        <div id="sectionsContent" class="article-tab-content" style="display: none;">
+                            ${result.introduction ? `
+                                <div style="margin-bottom: 20px; padding: 20px; background: #f8f9fa; border-radius: 10px;">
+                                    <h4>Introduction</h4>
+                                    <p>${result.introduction}</p>
+                                    <div class="placeholder-section">Add your personal insight or experience here</div>
+                                </div>
+                            ` : ''}
+                            
+                            ${result.sections ? result.sections.map((section, i) => `
+                                <div style="margin-bottom: 20px; padding: 20px; background: white; border-radius: 10px; border: 1px solid #ddd;">
+                                    <h4>${section.title}</h4>
+                                    <p style="margin: 15px 0;">${section.content}</p>
+                                    <div class="placeholder-section">Add your expert opinion, case study, or specific example for "${section.title}"</div>
+                                    <small style="color: #666;">Generated Words: ${section.word_count || 'N/A'}</small>
+                                </div>
+                            `).join('') : ''}
+
+                            ${result.conclusion ? `
+                                <div style="margin-bottom: 20px; padding: 20px; background: #f8f9fa; border-radius: 10px;">
+                                    <h4>Conclusion</h4>
+                                    <p>${result.conclusion}</p>
+                                    <div class="placeholder-section">Add your final thoughts, call-to-action, or future predictions</div>
+                                </div>
+                            ` : ''}
+                        </div>
+
+                        <!-- Sources Tab -->
+                        <div id="sourcesContent" class="article-tab-content" style="display: none;">
+                            ${sources.length > 0 ? `
+                                <div class="sources-section">
+                                    <h4>Research Sources (${sources.length} found)</h4>
+                                    <p>Verify these sources and use them to strengthen your article content. All content claims are based on these or established practices:</p>
+                                    ${sources.map((source, i) => `
+                                        <div class="source-item">
+                                            <div class="source-title">${i + 1}. ${source.title || 'No title'}</div>
+                                            <a href="${source.link || '#'}" target="_blank" class="source-url">${source.link || 'No URL'}</a>
+                                            ${source.snippet ? `<p style="margin-top: 5px; color: #666; font-size: 0.9em;">${source.snippet.substring(0, 150)}...</p>` : ''}
+                                            ${source.date ? `<small style="color: #888;">Published: ${source.date}</small>` : ''}
+                                        </div>
+                                    `).join('')}
+                                </div>
+                            ` : `
+                                <div style="background: #f8f9fa; padding: 20px; border-radius: 10px; text-align: center;">
+                                    <h4>No Sources Available</h4>
+                                    <p>No research sources were collected for this article. This may happen if web search is not enabled or no relevant results were found.</p>
+                                </div>
+                            `}
+                        </div>
+
+                        <!-- SEO Tab -->
+                        <div id="seoContent" class="article-tab-content" style="display: none;">
+                            ${result.seo ? `
+                                <div style="background: white; padding: 20px; border-radius: 10px; border: 1px solid #ddd;">
+                                    <h4>SEO Elements</h4>
+                                    <div style="margin: 15px 0;">
+                                        <strong>Primary Keyword:</strong> ${result.seo.primary_keyword}
+                                    </div>
+                                    <div style="margin: 15px 0;">
+                                        <strong>Related Keywords:</strong> ${Array.isArray(result.seo.related_keywords) ? result.seo.related_keywords.join(', ') : result.seo.related_keywords}
+                                    </div>
+                                    <div style="margin: 15px 0;">
+                                        <strong>Meta Description:</strong><br>
+                                        <em>${result.seo.meta_description}</em>
+                                    </div>
+                                    <div style="margin: 15px 0;">
+                                        <strong>Hashtags:</strong> ${Array.isArray(result.seo.hashtags) ? result.seo.hashtags.join(' ') : result.seo.hashtags}
+                                    </div>
+                                    <div style="margin: 15px 0;">
+                                        <strong>Social Title:</strong> ${result.seo.social_title}
+                                    </div>
+                                </div>
+                            ` : '<p>SEO data not available</p>'}
+                        </div>
+                    </div>
+                </div>
+            `;
+            
+            document.body.insertAdjacentHTML('beforeend', modalContent);
+        }
+
+        // Article modal helper functions
+        function showArticleTab(tabName) {
+            // Hide all tabs
+            document.querySelectorAll('.article-tab-content').forEach(tab => {
+                tab.style.display = 'none';
+            });
+            
+            // Reset all tab buttons
+            document.querySelectorAll('#frameworkTab, #sectionsTab, #sourcesTab, #seoTab').forEach(btn => {
+                btn.style.background = '#6c757d';
+            });
+            
+            // Show selected tab and highlight button
+            document.getElementById(tabName + 'Content').style.display = 'block';
+            document.getElementById(tabName + 'Tab').style.background = '#667eea';
+        }
+
+        function copyFrameworkText() {
+            const frameworkText = document.getElementById('articleFrameworkText').textContent;
+            navigator.clipboard.writeText(frameworkText).then(() => {
+                showMessage('Article framework copied to clipboard!', 'success');
+            }).catch(() => {
+                showMessage('Failed to copy framework', 'error');
+            });
+        }
+
+        function downloadFrameworkText(filename) {
+            const frameworkText = document.getElementById('articleFrameworkText').textContent;
+            const blob = new Blob([frameworkText], { type: 'text/plain' });
+            const url = URL.createObjectURL(blob);
+            const a = document.createElement('a');
+            a.href = url;
+            a.download = `${filename.replace(/[^a-zA-Z0-9]/g, '_')}_framework.txt`;
+            document.body.appendChild(a);
+            a.click();
+            document.body.removeChild(a);
+            URL.revokeObjectURL(url);
+            showMessage('Article framework downloaded!', 'success');
+        }
+
+        // Utility functions
+        function showMessage(message, type) {
+            const div = document.createElement('div');
+            div.className = `message message-${type}`;
+            div.innerHTML = `
+                ${message}
+                <button onclick="this.parentElement.remove()" style="float: right; background: none; border: none; font-size: 18px; cursor: pointer; color: inherit;">&times;</button>
+            `;
+            
+            div.style.position = 'fixed';
+            div.style.top = '20px';
+            div.style.right = '20px';
+            div.style.zIndex = '9999';
+            div.style.maxWidth = '400px';
+            
+            document.body.appendChild(div);
+            
+            setTimeout(() => {
+                if (div.parentNode) div.parentNode.removeChild(div);
+            }, 5000);
+        }
+
+        // Initialize word count display on page load
+        updateWordCountDisplay();
+    </script>
+</body>
+</html>

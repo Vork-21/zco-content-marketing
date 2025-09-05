@@ -1,0 +1,38 @@
+# Content Writer System Dependencies
+
+# Web Framework
+fastapi==0.104.1
+uvicorn[standard]==0.24.0
+pydantic==2.5.0
+
+# HTTP Client for Claude API
+aiohttp==3.9.1
+requests==2.31.0
+
+# Environment and Configuration
+python-dotenv==1.0.0
+
+# RAG and Vector Database
+chromadb==0.4.18
+sentence-transformers==2.2.2
+
+# Text Processing and NLP
+nltk==3.8.1
+tiktoken==0.5.2
+
+# Data Processing
+numpy==1.24.4
+pandas==2.1.4
+
+# Utilities
+pathlib-mate==1.2.0
+python-multipart==0.0.6
+
+# Optional: Better logging
+loguru==0.7.2
+
+# Optional: Progress bars
+tqdm==4.66.1
+
+# Web Search Integration - using Serper API directly
+# (removed google-search-results since we're using requests for Serper)
