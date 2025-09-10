@@ -1,38 +1,36 @@
-# main.py - Enhanced FastAPI Backend with File Upload and Tonal Reference System
+# production_main.py - Enhanced FastAPI Backend with Persistent Storage for Deployment
 import warnings
 warnings.filterwarnings('ignore', category=DeprecationWarning)
 
 from fastapi import FastAPI, HTTPException, BackgroundTasks, UploadFile, File, Form
 from fastapi.middleware.cors import CORSMiddleware
-from fastapi.responses import JSONResponse, StreamingResponse, FileResponse
+from fastapi.responses import JSONResponse, FileResponse
 from fastapi.staticfiles import StaticFiles
 from pydantic import BaseModel
 from typing import List, Optional, Dict, Any
 import json
 import os
 from datetime import datetime, timedelta
-import uvicorn
 import asyncio
 from pathlib import Path
 import time
 import uuid
-from collections import deque
-import threading
-import weakref
-import shutil
 import tempfile
 
 # File processing imports
 import PyPDF2
 from docx import Document
 import io
-import mimetypes
 
 from dotenv import load_dotenv
 load_dotenv()
 
+# Import our persistent storage systems
+from database import get_database, DatabaseManager
+from storage_manager import get_storage_manager, StorageManager
+
 # Create FastAPI app
-app = FastAPI(title="Enhanced Article Writing System with Tonal Reference")
+app = FastAPI(title="Enhanced Article Writing System - Production")
 
 # CORS configuration
 app.add_middleware(
@@ -46,8 +44,10 @@ app.add_middleware(
 # Global variables
 content_engine = None
 system_available = False
+db: DatabaseManager = None
+storage: StorageManager = None
 
-# File processing utilities
+# File processing utilities (keeping from original)
 class FileProcessor:
     """Handle file upload and text extraction"""
     
@@ -139,206 +139,41 @@ class FileProcessor:
         except Exception as e:
             raise ValueError(f"Failed to extract DOCX text: {str(e)}")
 
-# Enhanced thread-safe session management with file support
-class ThreadSafeSessionManager:
-    def __init__(self, max_sessions=1000, cleanup_interval=3600):
-        self._article_sessions = {}
-        self._background_processes = {}
-        self._process_logs = deque(maxlen=1000)
-        self._tonal_references = {}  # Store tonal reference files
-        self._lock = threading.RLock()
-        self._max_sessions = max_sessions
-        self._cleanup_interval = cleanup_interval
-        self._last_cleanup = time.time()
-    
-    def _cleanup_if_needed(self):
-        """Clean up old sessions if needed"""
-        current_time = time.time()
-        if current_time - self._last_cleanup > self._cleanup_interval:
-            self._cleanup_old_sessions()
-            self._last_cleanup = current_time
-    
-    def _safe_parse_datetime(self, date_value):
-        """Safely parse datetime from various formats"""
-        if isinstance(date_value, datetime):
-            return date_value
-        elif isinstance(date_value, str):
-            try:
-                return datetime.fromisoformat(date_value.replace('Z', '+00:00'))
-            except ValueError:
-                try:
-                    return datetime.strptime(date_value, "%Y-%m-%dT%H:%M:%S.%f")
-                except ValueError:
-                    try:
-                        return datetime.strptime(date_value, "%Y-%m-%dT%H:%M:%S")
-                    except ValueError:
-                        print(f"Warning: Could not parse datetime: {date_value}")
-                        return datetime.now()
-        else:
-            return datetime.now()
-    
-    def _cleanup_old_sessions(self):
-        """Remove sessions older than 24 hours with proper datetime handling"""
-        cutoff_time = datetime.now() - timedelta(hours=24)
-        
-        # Clean article sessions
-        expired_keys = []
-        for key, session in list(self._article_sessions.items()):
-            try:
-                session_created = self._safe_parse_datetime(session.get('created'))
-                if session_created < cutoff_time:
-                    expired_keys.append(key)
-            except Exception as e:
-                print(f"Error processing session {key}: {e}")
-                expired_keys.append(key)
-        
-        for key in expired_keys:
-            try:
-                del self._article_sessions[key]
-            except KeyError:
-                pass
-        
-        # Clean background processes
-        expired_process_keys = []
-        for key, process in list(self._background_processes.items()):
-            try:
-                process_started = self._safe_parse_datetime(process.get('started'))
-                if process_started < cutoff_time:
-                    expired_process_keys.append(key)
-            except Exception as e:
-                print(f"Error processing process {key}: {e}")
-                expired_process_keys.append(key)
-        
-        for key in expired_process_keys:
-            try:
-                del self._background_processes[key]
-            except KeyError:
-                pass
-        
-        # Clean old tonal references
-        expired_tonal_keys = []
-        for key, ref in list(self._tonal_references.items()):
-            try:
-                ref_created = self._safe_parse_datetime(ref.get('created'))
-                if ref_created < cutoff_time:
-                    expired_tonal_keys.append(key)
-            except Exception as e:
-                print(f"Error processing tonal reference {key}: {e}")
-                expired_tonal_keys.append(key)
-        
-        for key in expired_tonal_keys:
-            try:
-                del self._tonal_references[key]
-            except KeyError:
-                pass
-        
-        if expired_keys or expired_process_keys or expired_tonal_keys:
-            total_cleaned = len(expired_keys) + len(expired_process_keys) + len(expired_tonal_keys)
-            print(f"Cleaned up {total_cleaned} old sessions, processes, and tonal references")
-    
-    # Existing methods...
-    def add_article_session(self, session_id: str, session_data: Dict):
-        with self._lock:
-            self._cleanup_if_needed()
-            if 'created' not in session_data:
-                session_data['created'] = datetime.now().isoformat()
-            self._article_sessions[session_id] = session_data.copy()
-    
-    def get_article_session(self, session_id: str) -> Optional[Dict]:
-        with self._lock:
-            return self._article_sessions.get(session_id, {}).copy() if session_id in self._article_sessions else None
-    
-    def update_article_session(self, session_id: str, updates: Dict):
-        with self._lock:
-            if session_id in self._article_sessions:
-                self._article_sessions[session_id].update(updates)
-    
-    def get_all_article_sessions(self) -> List[Dict]:
-        with self._lock:
-            return [session.copy() for session in self._article_sessions.values()]
-    
-    def add_background_process(self, session_id: str, process_data: Dict):
-        with self._lock:
-            if 'started' not in process_data:
-                process_data['started'] = datetime.now().isoformat()
-            self._background_processes[session_id] = process_data.copy()
-    
-    def update_background_process(self, session_id: str, updates: Dict):
-        with self._lock:
-            if session_id in self._background_processes:
-                self._background_processes[session_id].update(updates)
-    
-    def get_all_background_processes(self) -> Dict[str, Dict]:
-        with self._lock:
-            return {k: v.copy() for k, v in self._background_processes.items()}
-    
-    def add_process_log(self, log_entry: Dict):
-        with self._lock:
-            if 'timestamp' not in log_entry:
-                log_entry['timestamp'] = datetime.now().isoformat()
-            self._process_logs.append(log_entry.copy())
-    
-    def get_process_logs(self, session_id: Optional[str] = None, limit: int = 50) -> List[Dict]:
-        with self._lock:
-            logs = list(self._process_logs)
-            
-            if session_id:
-                logs = [log for log in logs if log.get("session_id") == session_id]
-            
-            logs = logs[-limit:] if len(logs) > limit else logs
-            return [log.copy() for log in reversed(logs)]
-    
-    # New tonal reference methods
-    def add_tonal_reference(self, ref_id: str, reference_data: Dict):
-        with self._lock:
-            self._cleanup_if_needed()
-            if 'created' not in reference_data:
-                reference_data['created'] = datetime.now().isoformat()
-            self._tonal_references[ref_id] = reference_data.copy()
-    
-    def get_tonal_reference(self, ref_id: str) -> Optional[Dict]:
-        with self._lock:
-            return self._tonal_references.get(ref_id, {}).copy() if ref_id in self._tonal_references else None
-    
-    def get_all_tonal_references(self) -> List[Dict]:
-        with self._lock:
-            return [ref.copy() for ref in self._tonal_references.values()]
-    
-    def remove_tonal_reference(self, ref_id: str) -> bool:
-        with self._lock:
-            if ref_id in self._tonal_references:
-                del self._tonal_references[ref_id]
-                return True
-            return False
-
-# Initialize thread-safe session manager
-session_manager = ThreadSafeSessionManager()
-
 def log_process(session_id: str, agent: str, message: str):
-    """Thread-safe logging with proper datetime handling"""
-    log_entry = {
-        "timestamp": datetime.now().isoformat(),
-        "session_id": session_id,
-        "agent": agent,
-        "message": message,
-        "id": str(uuid.uuid4())[:8]
-    }
-    
-    session_manager.add_process_log(log_entry)
-    session_manager.update_background_process(session_id, {"last_activity": log_entry})
+    """Log process activity to database"""
+    try:
+        log_entry = {
+            "timestamp": datetime.now().isoformat(),
+            "session_id": session_id,
+            "agent": agent,
+            "message": message,
+            "id": str(uuid.uuid4())[:8]
+        }
+        
+        db.add_process_log(log_entry)
+        db.update_background_process(session_id, {"last_activity": log_entry})
+    except Exception as e:
+        print(f"Error logging process: {e}")
 
 def update_session_progress(session_id: str, progress: int):
-    """Thread-safe progress updates"""
-    updates = {"progress": progress, "last_updated": datetime.now().isoformat()}
-    session_manager.update_article_session(session_id, updates)
-    session_manager.update_background_process(session_id, {"progress": progress})
+    """Update session progress in database"""
+    try:
+        updates = {"progress": progress, "last_updated": datetime.now().isoformat()}
+        db.update_article_session(session_id, updates)
+        db.update_background_process(session_id, {"progress": progress})
+    except Exception as e:
+        print(f"Error updating session progress: {e}")
 
 def initialize_system():
-    """Initialize the article writing system with enhanced error handling"""
-    global content_engine, system_available
+    """Initialize the article writing system with persistent storage"""
+    global content_engine, system_available, db, storage
     
     try:
-        print("Initializing Enhanced Article Writing System...")
+        print("Initializing Enhanced Article Writing System with Persistent Storage...")
+        
+        # Initialize storage systems
+        db = get_database()
+        storage = get_storage_manager()
         
         api_key = os.getenv("ANTHROPIC_API_KEY")
         if not api_key:
@@ -350,11 +185,11 @@ def initialize_system():
             from claude_engine import ClaudeContentEngine
             content_engine = ClaudeContentEngine()
             system_available = True
-            print("Enhanced Article Writing System initialized with tonal reference support!")
+            print("Enhanced Article Writing System initialized with persistent storage!")
             return True
         except ImportError as e:
             print(f"System initialization failed: {e}")
-            print("Running in simulation mode")
+            print("Running in simulation mode with persistent storage")
             system_available = False
             return False
         except Exception as e:
@@ -369,23 +204,15 @@ def initialize_system():
 
 @app.on_event("startup")
 async def startup_event():
-    """Startup initialization with error handling"""
+    """Startup initialization with persistent storage"""
     try:
-        # Create directories
-        directories = [
-            "outputs", "outputs/articles", 
-            "rag_databases", "logs", "uploads"
-        ]
-        for directory in directories:
-            Path(directory).mkdir(exist_ok=True)
-        
-        # Initialize system
+        # Initialize persistent storage and system
         initialize_system()
-        print("FastAPI server started successfully")
+        print("FastAPI production server started with persistent storage")
     except Exception as e:
         print(f"Startup error: {e}")
 
-# Enhanced Pydantic models
+# Enhanced Pydantic models (same as original)
 class ArticleRequest(BaseModel):
     topic: str
     article_type: str = "comprehensive_guide"
@@ -399,16 +226,24 @@ class ArticleRequest(BaseModel):
     tonal_reference_id: Optional[str] = None
     generate_social_posts: bool = False
 
-# File upload endpoints
+# File upload endpoints with persistent storage
 @app.post("/api/tonal-reference/upload")
 async def upload_tonal_reference(file: UploadFile = File(...)):
-    """Upload and analyze tonal reference file"""
+    """Upload and analyze tonal reference file with persistent storage"""
     try:
         # Extract text from file
         file_data = await FileProcessor.extract_text_from_file(file)
         
         # Generate unique reference ID
         ref_id = f"tonal_{int(time.time())}_{str(uuid.uuid4())[:8]}"
+        
+        # Save file content to storage
+        storage_info = storage.save_tonal_reference(
+            ref_id=ref_id,
+            filename=file_data['filename'],
+            content=file_data['content'],
+            file_type=file_data['file_type']
+        )
         
         # Analyze tone if Claude is available
         tonal_analysis = None
@@ -419,12 +254,13 @@ async def upload_tonal_reference(file: UploadFile = File(...)):
                 print(f"Tonal analysis failed: {e}")
                 tonal_analysis = {"error": "Analysis failed", "fallback": True}
         
-        # Store reference data
+        # Store reference data in database
         reference_data = {
             "id": ref_id,
             "filename": file_data['filename'],
             "file_type": file_data['file_type'],
             "content_preview": file_data['content'][:500] + "..." if len(file_data['content']) > 500 else file_data['content'],
+            "full_content": file_data['content'],  # Store full content for analysis
             "word_count": file_data['word_count'],
             "char_count": file_data['char_count'],
             "tonal_analysis": tonal_analysis,
@@ -432,7 +268,11 @@ async def upload_tonal_reference(file: UploadFile = File(...)):
             "status": "ready"
         }
         
-        session_manager.add_tonal_reference(ref_id, reference_data)
+        # Add to database
+        success = db.add_tonal_reference(reference_data)
+        
+        if not success:
+            raise Exception("Failed to save to database")
         
         return JSONResponse(content={
             "success": True,
@@ -441,7 +281,8 @@ async def upload_tonal_reference(file: UploadFile = File(...)):
             "data": {
                 "filename": file_data['filename'],
                 "word_count": file_data['word_count'],
-                "has_analysis": tonal_analysis is not None and "error" not in tonal_analysis
+                "has_analysis": tonal_analysis is not None and "error" not in tonal_analysis,
+                "storage_info": storage_info
             }
         })
         
@@ -458,9 +299,9 @@ async def upload_tonal_reference(file: UploadFile = File(...)):
 
 @app.get("/api/tonal-references")
 async def get_tonal_references():
-    """Get all uploaded tonal references"""
+    """Get all uploaded tonal references from database"""
     try:
-        references = session_manager.get_all_tonal_references()
+        references = db.get_all_tonal_references()
         return JSONResponse(content={"success": True, "references": references})
     except Exception as e:
         return JSONResponse(
@@ -470,11 +311,20 @@ async def get_tonal_references():
 
 @app.delete("/api/tonal-reference/{ref_id}")
 async def delete_tonal_reference(ref_id: str):
-    """Delete a tonal reference"""
+    """Delete a tonal reference from database and storage"""
     try:
-        success = session_manager.remove_tonal_reference(ref_id)
-        if success:
-            return JSONResponse(content={"success": True, "message": "Tonal reference deleted"})
+        # Remove from database
+        db_success = db.remove_tonal_reference(ref_id)
+        
+        # Remove files from storage
+        storage_success = storage.remove_tonal_reference_files(ref_id)
+        
+        if db_success:
+            return JSONResponse(content={
+                "success": True, 
+                "message": "Tonal reference deleted",
+                "files_removed": storage_success
+            })
         else:
             return JSONResponse(
                 content={"success": False, "detail": "Reference not found"},
@@ -494,21 +344,29 @@ async def serve_frontend():
 
 @app.get("/health")
 async def health_check():
-    """System health check with enhanced stats"""
+    """System health check with persistent storage stats"""
     try:
         research_stats = {}
         if content_engine and hasattr(content_engine, 'rag_manager'):
             research_stats = content_engine.rag_manager.get_context_stats()
         
+        # Get storage and database stats
+        storage_stats = storage.get_storage_stats() if storage else {}
+        db_stats = db.get_database_stats() if db else {}
+        
         return {
             "status": "healthy", 
             "system_available": system_available,
-            "active_articles": len(session_manager.get_all_article_sessions()),
-            "background_processes": len(session_manager.get_all_background_processes()),
-            "tonal_references": len(session_manager.get_all_tonal_references()),
+            "storage_type": "persistent",
+            "active_articles": len(db.get_all_article_sessions(limit=1000)) if db else 0,
+            "background_processes": len(db.get_all_background_processes()) if db else 0,
+            "tonal_references": len(db.get_all_tonal_references()) if db else 0,
+            "database_stats": db_stats,
+            "storage_stats": storage_stats,
             "intelligent_research": research_stats,
-            "approach": "Enhanced Article Writing with Tonal Reference System",
+            "approach": "Enhanced Article Writing with Persistent Storage",
             "features": [
+                "Persistent database storage (SQLite)",
                 "File upload for tonal reference",
                 "Automatic tone analysis and application",
                 "Social post generation from articles",
@@ -516,7 +374,8 @@ async def health_check():
                 "Anti-buzzword content generation", 
                 "Custom word count support (500-5000)",
                 "Web research with citation tracking",
-                "Framework generation with placeholders"
+                "Framework generation with placeholders",
+                "Cross-session data persistence"
             ],
             "timestamp": datetime.now().isoformat()
         }
@@ -525,6 +384,7 @@ async def health_check():
             "status": "error",
             "error": str(e),
             "system_available": False,
+            "storage_type": "unknown",
             "timestamp": datetime.now().isoformat()
         }
 
@@ -548,7 +408,7 @@ async def get_research_stats():
 
 @app.post("/api/article/create")
 async def create_article(request: ArticleRequest, background_tasks: BackgroundTasks):
-    """Create article with tonal reference and social posts support"""
+    """Create article with persistent storage and tonal reference support"""
     try:
         # Validate custom word count if provided
         if request.custom_word_count and (request.custom_word_count < 500 or request.custom_word_count > 5000):
@@ -559,7 +419,7 @@ async def create_article(request: ArticleRequest, background_tasks: BackgroundTa
         
         # Validate tonal reference if specified
         if request.use_tonal_reference and request.tonal_reference_id:
-            tonal_ref = session_manager.get_tonal_reference(request.tonal_reference_id)
+            tonal_ref = db.get_tonal_reference(request.tonal_reference_id)
             if not tonal_ref:
                 return JSONResponse(
                     content={"success": False, "detail": "Tonal reference not found"},
@@ -594,8 +454,9 @@ async def create_article(request: ArticleRequest, background_tasks: BackgroundTa
             "progress": 0
         }
         
-        session_manager.add_article_session(session_id, article_session)
-        session_manager.add_background_process(session_id, process_data)
+        # Save to database
+        db.add_article_session(article_session)
+        db.add_background_process(session_id, process_data)
         
         background_tasks.add_task(execute_article_writing, session_id, request)
         
@@ -614,7 +475,8 @@ async def create_article(request: ArticleRequest, background_tasks: BackgroundTa
             "success": True, 
             "session_id": session_id,
             "message": f"Enhanced article generation started ({request.article_type.replace('_', ' ')}){feature_text}",
-            "estimated_time": "90-150 seconds" if request.generate_social_posts else "60-120 seconds"
+            "estimated_time": "90-150 seconds" if request.generate_social_posts else "60-120 seconds",
+            "storage": "persistent"
         })
     except Exception as e:
         return JSONResponse(
@@ -623,7 +485,7 @@ async def create_article(request: ArticleRequest, background_tasks: BackgroundTa
         )
 
 async def execute_article_writing(session_id: str, request: ArticleRequest):
-    """Execute enhanced article writing with tonal reference and social posts"""
+    """Execute enhanced article writing with persistent storage"""
     try:
         features = []
         if request.custom_word_count:
@@ -637,14 +499,14 @@ async def execute_article_writing(session_id: str, request: ArticleRequest):
         log_process(session_id, "SYSTEM", f"Starting {request.article_type.replace('_', ' ')} creation: '{request.topic}'{feature_text}")
         
         update_session_progress(session_id, 10)
-        session_manager.update_background_process(session_id, {"status": "running"})
+        db.update_background_process(session_id, {"status": "running"})
         
         if system_available and content_engine:
             try:
                 # Get tonal reference if requested
                 tonal_guidance = None
                 if request.use_tonal_reference and request.tonal_reference_id:
-                    tonal_ref = session_manager.get_tonal_reference(request.tonal_reference_id)
+                    tonal_ref = db.get_tonal_reference(request.tonal_reference_id)
                     if tonal_ref and tonal_ref.get('tonal_analysis'):
                         tonal_guidance = tonal_ref['tonal_analysis']
                         log_process(session_id, "SYSTEM", f"Applying tonal reference: {tonal_ref['filename']}")
@@ -678,10 +540,8 @@ async def execute_article_writing(session_id: str, request: ArticleRequest):
                     )
                     article_result['social_posts'] = social_posts
                 
-                # Save to file
-                output_file = f"outputs/articles/article_{session_id}.json"
-                with open(output_file, 'w', encoding='utf-8') as f:
-                    json.dump(article_result, f, indent=2, ensure_ascii=False)
+                # Save to persistent storage
+                output_file = storage.save_article_result(session_id, article_result)
                 
                 actual_words = article_result.get('word_count', 0)
                 target_words = request.custom_word_count if request.custom_word_count else "default range"
@@ -690,7 +550,8 @@ async def execute_article_writing(session_id: str, request: ArticleRequest):
                 if request.generate_social_posts:
                     log_process(session_id, "SYSTEM", f"Generated {len(article_result.get('social_posts', []))} social posts")
                 
-                session_manager.update_article_session(session_id, {
+                # Update database with result
+                db.update_article_session(session_id, {
                     "result": article_result,
                     "output_file": output_file
                 })
@@ -709,27 +570,33 @@ async def execute_article_writing(session_id: str, request: ArticleRequest):
                     log_process(session_id, "ERROR", f"Unexpected API error: {error_message}")
                     user_friendly_error = f"An unexpected error occurred: {error_message}"
                 
-                session_manager.update_article_session(session_id, {
+                # Update database with error
+                db.update_article_session(session_id, {
                     "status": "failed",
-                    "error": user_friendly_error,
-                    "technical_error": error_message
+                    "error_message": user_friendly_error
                 })
-                session_manager.update_background_process(session_id, {"status": "failed"})
+                db.update_background_process(session_id, {"status": "failed"})
                 return
         else:
-            # Simulation mode
-            log_process(session_id, "SIMULATOR", "Running in simulation mode with enhanced features")
+            # Simulation mode with persistent storage
+            log_process(session_id, "SIMULATOR", "Running in simulation mode with persistent storage")
             await asyncio.sleep(3)
             article_result = create_simulation_article(request)
             
-            session_manager.update_article_session(session_id, {"result": article_result})
+            # Save simulation result to storage
+            output_file = storage.save_article_result(session_id, article_result)
+            
+            db.update_article_session(session_id, {
+                "result": article_result,
+                "output_file": output_file
+            })
         
         # Mark as completed
-        session_manager.update_article_session(session_id, {
+        db.update_article_session(session_id, {
             "status": "completed", 
             "progress": 100
         })
-        session_manager.update_background_process(session_id, {
+        db.update_background_process(session_id, {
             "status": "completed", 
             "progress": 100
         })
@@ -743,22 +610,30 @@ async def execute_article_writing(session_id: str, request: ArticleRequest):
         error_msg = f"Article failed: {str(e)}"
         log_process(session_id, "ERROR", error_msg)
         
-        session_manager.update_article_session(session_id, {
+        db.update_article_session(session_id, {
             "status": "failed", 
-            "error": error_msg
+            "error_message": error_msg
         })
-        session_manager.update_background_process(session_id, {"status": "failed"})
+        db.update_background_process(session_id, {"status": "failed"})
 
-# Existing endpoints... (get_article, get_all_articles, etc.)
+# Article retrieval endpoints with persistent storage
 @app.get("/api/article/{session_id}")
 async def get_article(session_id: str):
+    """Get article by session ID from database"""
     try:
-        article = session_manager.get_article_session(session_id)
+        article = db.get_article_session(session_id)
         if not article:
             return JSONResponse(
                 content={"success": False, "detail": "Article not found"},
                 status_code=404
             )
+        
+        # If result is not in database record, try to load from storage
+        if not article.get('result') and article.get('output_file'):
+            stored_result = storage.get_article_result(session_id)
+            if stored_result:
+                article['result'] = stored_result
+        
         return JSONResponse(content={"success": True, "article": article})
     except Exception as e:
         return JSONResponse(
@@ -768,8 +643,9 @@ async def get_article(session_id: str):
 
 @app.get("/api/articles")
 async def get_all_articles():
+    """Get all articles from database"""
     try:
-        articles = session_manager.get_all_article_sessions()
+        articles = db.get_all_article_sessions()
         return JSONResponse(content={"success": True, "articles": articles})
     except Exception as e:
         return JSONResponse(
@@ -779,8 +655,9 @@ async def get_all_articles():
 
 @app.get("/api/background/processes")
 async def get_background_processes():
+    """Get background processes from database"""
     try:
-        processes = session_manager.get_all_background_processes()
+        processes = db.get_all_background_processes()
         total_active = len([p for p in processes.values() if p["status"] == "running"])
         
         return JSONResponse(content={
@@ -796,8 +673,9 @@ async def get_background_processes():
 
 @app.get("/api/background/logs")
 async def get_process_logs(session_id: str = None, limit: int = 50):
+    """Get process logs from database"""
     try:
-        logs = session_manager.get_process_logs(session_id, limit)
+        logs = db.get_process_logs(session_id, limit)
         return JSONResponse(content={"success": True, "logs": logs})
     except Exception as e:
         return JSONResponse(
@@ -805,8 +683,27 @@ async def get_process_logs(session_id: str = None, limit: int = 50):
             status_code=500
         )
 
+# Storage management endpoints
+@app.get("/api/storage/stats")
+async def get_storage_stats():
+    """Get storage system statistics"""
+    try:
+        storage_stats = storage.get_storage_stats()
+        db_stats = db.get_database_stats()
+        
+        return JSONResponse(content={
+            "success": True,
+            "storage": storage_stats,
+            "database": db_stats
+        })
+    except Exception as e:
+        return JSONResponse(
+            content={"success": False, "detail": f"Error retrieving storage stats: {str(e)}"},
+            status_code=500
+        )
+
 def create_simulation_article(request: ArticleRequest) -> Dict:
-    """Create simulation article with enhanced features"""
+    """Create simulation article with persistent storage features"""
     # Calculate word count based on custom or default
     if request.custom_word_count:
         framework_words = int(request.custom_word_count * 0.7)
@@ -836,7 +733,7 @@ def create_simulation_article(request: ArticleRequest) -> Dict:
             {"title": "Industry Research Report", "link": "https://example.com/1", "snippet": "Documented industry practices and trends..."},
             {"title": "Implementation Study", "link": "https://example.com/2", "snippet": "Real-world application examples with measured outcomes..."}
         ],
-        "generated_by": "Enhanced Simulation Mode",
+        "generated_by": "Enhanced Simulation Mode with Persistent Storage",
         "article_type": request.article_type,
         "content_generation": request.content_generation,
         "custom_word_count": request.custom_word_count,
@@ -844,7 +741,8 @@ def create_simulation_article(request: ArticleRequest) -> Dict:
         "metadata": {
             "verification_system": "active",
             "source_verification_system": "active",
-            "tonal_guidance": "applied" if request.use_tonal_reference else "none"
+            "tonal_guidance": "applied" if request.use_tonal_reference else "none",
+            "storage_type": "persistent"
         }
     }
     
@@ -879,24 +777,8 @@ def create_simulation_article(request: ArticleRequest) -> Dict:
     
     return result
 
+# Initialize FastAPI app for production
 if __name__ == "__main__":
-    print("Starting Enhanced Article Writing System with Tonal Reference...")
-    print("Server: http://localhost:8000")
-    print("\nNew Features:")
-    print("✅ File upload for tonal reference (PDF, DOCX, TXT, MD)")
-    print("✅ Automatic tone analysis and application")
-    print("✅ Social post generation from article content")
-    print("✅ Enhanced workflow: 1 hour → LinkedIn article + 4 posts")
-    print("\nExisting Features:")
-    print("✅ Source verification system (no fabricated metrics)")
-    print("✅ Custom word count support (500-5000 words)")
-    print("✅ Web research with citation tracking")
-    print("✅ Framework generation with placeholders")
-    
-    if not os.getenv("ANTHROPIC_API_KEY"):
-        print("\n⚠️  Add ANTHROPIC_API_KEY to .env for full functionality")
-    
-    if not os.getenv("SERPER_API_KEY"):
-        print("⚠️  Add SERPER_API_KEY to .env for web search research")
-    
-    uvicorn.run("main:app", host="127.0.0.1", port=8000, reload=True)
+    print("Enhanced Article Writing System - Production Mode")
+    print("Features: Persistent Storage + Tonal Reference + Social Posts")
+    initialize_system()

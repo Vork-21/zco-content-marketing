@@ -1,9 +1,15 @@
-# Enhanced Content Writer System Dependencies
+# Enhanced Content Writer System Dependencies - Production Version
+# Compatible with Python 3.10+ (use python3, not python)
 
 # Web Framework
 fastapi==0.104.1
-uvicorn[standard]==0.24.0
 pydantic==2.5.0
+
+# ASGI to WSGI Bridge for FCGI Deployment
+a2wsgi==1.7.0
+
+# FCGI Server for shared hosting
+flup6==1.1.1
 
 # HTTP Client for Claude API
 aiohttp==3.9.1
@@ -17,26 +23,19 @@ PyPDF2==3.0.1
 python-docx==1.1.0
 python-multipart==0.0.6
 
-# RAG and Vector Database
+# RAG and Vector Database (NEEDED for your intelligent_rag.py and dynamic_rag.py)
 chromadb==0.4.18
 sentence-transformers==2.2.2
 
-# Text Processing and NLP
-nltk==3.8.1
+# Text Processing and NLP (NEEDED for your claude_engine.py)
 tiktoken==0.5.2
 
-# Data Processing
+# Data Processing (NEEDED for your AI scripts)
 numpy==1.24.4
 pandas==2.1.4
 
-# Utilities
-pathlib-mate==1.2.0
-
-# Optional: Better logging
+# Better logging (USED in your scripts)
 loguru==0.7.2
 
-# Optional: Progress bars
+# Progress bars (USED in your scripts)
 tqdm==4.66.1
-
-# Web Search Integration - using Serper API directly
-# (removed google-search-results since we're using requests for Serper)
