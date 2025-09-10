@@ -1,41 +1,36 @@
-# Enhanced Content Writer System Dependencies - Production Version
-# Compatible with Python 3.10+ (use python3, not python)
+# Complete Requirements for Enhanced Article Writer System
+# INCLUDING ANTHROPIC AND SERPER DEPENDENCIES
 
-# Web Framework
+# ===== AI APIs =====
+anthropic==0.25.1          # Anthropic Claude API (claude_engine.py) - CRITICAL!
+openai==1.50.0             # OpenAI API for embeddings (replaces sentence-transformers)
+
+# ===== WEB FRAMEWORK =====
 fastapi==0.104.1
 pydantic==2.5.0
+uvicorn[standard]==0.24.0  # For running FastAPI locally
 
-# ASGI to WSGI Bridge for FCGI Deployment
-a2wsgi==1.7.0
+# ===== DEPLOYMENT =====
+a2wsgi==1.7.0              # ASGI to WSGI bridge
+flup6==1.1.1               # FCGI server for shared hosting
 
-# FCGI Server for shared hosting
-flup6==1.1.1
+# ===== HTTP CLIENTS =====
+aiohttp==3.9.1             # Async HTTP (claude_engine.py, intelligent_rag.py)
+requests==2.31.0           # HTTP client (backup/fallback)
 
-# HTTP Client for Claude API
-aiohttp==3.9.1
-requests==2.31.0
+# ===== ENVIRONMENT =====
+python-dotenv==1.0.0       # Environment variables (.env support)
 
-# Environment and Configuration
-python-dotenv==1.0.0
+# ===== FILE PROCESSING =====
+PyPDF2==3.0.1              # PDF reading (production_main.py)
+python-docx==1.1.0         # DOCX reading (production_main.py)
+python-multipart==0.0.6    # File upload support (FastAPI)
 
-# File Processing for Tonal Reference
-PyPDF2==3.0.1
-python-docx==1.1.0
-python-multipart==0.0.6
+# ===== TOKENIZATION =====
+tiktoken==0.5.2            # OpenAI tokenization (dynamic_rag.py, intelligent_rag.py)
 
-# RAG and Vector Database (NEEDED for your intelligent_rag.py and dynamic_rag.py)
-chromadb==0.4.18
-sentence-transformers==2.2.2
+# ===== VECTOR DATABASE =====
+chromadb==0.4.18           # Vector database (dynamic_rag.py)
 
-# Text Processing and NLP (NEEDED for your claude_engine.py)
-tiktoken==0.5.2
-
-# Data Processing (NEEDED for your AI scripts)
-numpy==1.24.4
-pandas==2.1.4
-
-# Better logging (USED in your scripts)
-loguru==0.7.2
-
-# Progress bars (USED in your scripts)
-tqdm==4.66.1
+# ===== LOGGING =====
+loguru==0.7.2              # Enhanced logging

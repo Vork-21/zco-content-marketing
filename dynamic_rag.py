@@ -1,15 +1,17 @@
-# dynamic_rag.py - Dynamic RAG Context Manager
+# dynamic_rag.py - Dynamic RAG Context Manager with OpenAI Embeddings
 import os
 import json
-import numpy as np
 from typing import Dict, List, Optional, Tuple, Any
 from dataclasses import dataclass
 import chromadb
 from chromadb.config import Settings
-from sentence_transformers import SentenceTransformer
 import tiktoken
 from pathlib import Path
 import time
+
+# OpenAI for embeddings (replaces sentence-transformers)
+import openai
+from openai import OpenAI
 
 @dataclass
 class ContextChunk:
@@ -22,25 +24,31 @@ class ContextChunk:
     metadata: Dict = None
 
 class DynamicRAGManager:
-    """Dynamic RAG system for content context management"""
+    """Dynamic RAG system for content context management using OpenAI embeddings"""
     
-    def __init__(self, db_path: str = "./rag_databases", model_name: str = "all-MiniLM-L6-v2"):
+    def __init__(self, db_path: str = "./rag_databases"):
         """
-        Initialize dynamic RAG manager
+        Initialize dynamic RAG manager with OpenAI embeddings
         
-        Recommended models:
-        - "all-MiniLM-L6-v2": 22MB, fast, good quality
-        - "all-mpnet-base-v2": 109MB, slower but better
-        - "BAAI/bge-small-en-v1.5": 133MB, excellent retrieval
+        Much lighter than sentence-transformers:
+        - No 3GB model downloads
+        - API-based embeddings
+        - Consistent high quality
         """
-        self.model_name = model_name
         self.db_path = db_path
         
         # Create database directory
         Path(db_path).mkdir(exist_ok=True)
         
-        print(f"Initializing RAG with {model_name}...")
-        self.embedder = SentenceTransformer(model_name)
+        # Initialize OpenAI client
+        self.openai_api_key = os.getenv("OPENAI_API_KEY")
+        if not self.openai_api_key:
+            raise ValueError("OPENAI_API_KEY required in .env file for embeddings")
+        
+        self.openai_client = OpenAI(api_key=self.openai_api_key)
+        self.embedding_model = "text-embedding-3-small"  # Cost-effective, good quality
+        
+        print(f"Initializing RAG with OpenAI embeddings ({self.embedding_model})...")
         self.tokenizer = tiktoken.get_encoding("cl100k_base")
         
         # Initialize ChromaDB
@@ -57,8 +65,13 @@ class DynamicRAGManager:
             'examples': self._get_or_create_collection('content_examples')
         }
         
-        print(f"RAG initialized with {self._get_model_size()}MB model")
+        # Track API usage for cost monitoring
+        self.embedding_requests_today = 0
+        self.tokens_processed_today = 0
+        
+        print(f"RAG initialized with OpenAI embeddings")
         print(f"Database location: {db_path}")
+        print(f"Embedding model: {self.embedding_model}")
     
     def _get_or_create_collection(self, name: str):
         """Get existing or create new collection"""
@@ -70,18 +83,58 @@ class DynamicRAGManager:
                 metadata={"hnsw:space": "cosine"}
             )
     
-    def _get_model_size(self) -> str:
-        """Get estimated model size"""
-        sizes = {
-            "all-MiniLM-L6-v2": "22",
-            "all-mpnet-base-v2": "109",
-            "BAAI/bge-small-en-v1.5": "133"
-        }
-        return sizes.get(self.model_name, "Unknown")
-    
     def _count_tokens(self, text: str) -> int:
         """Count tokens in text"""
         return len(self.tokenizer.encode(text))
+    
+    async def _generate_embeddings(self, texts: List[str]) -> List[List[float]]:
+        """Generate embeddings using OpenAI API with error handling and cost tracking"""
+        if not texts:
+            return []
+        
+        try:
+            # Count tokens for cost tracking
+            total_tokens = sum(self._count_tokens(text) for text in texts)
+            self.tokens_processed_today += total_tokens
+            self.embedding_requests_today += 1
+            
+            # Log cost tracking info
+            estimated_cost = (total_tokens / 1000) * 0.00002  # $0.00002 per 1K tokens for text-embedding-3-small
+            print(f"Generating embeddings for {len(texts)} texts ({total_tokens} tokens, ~${estimated_cost:.6f})")
+            
+            # Generate embeddings
+            response = self.openai_client.embeddings.create(
+                input=texts,
+                model=self.embedding_model
+            )
+            
+            # Extract embeddings
+            embeddings = [data.embedding for data in response.data]
+            
+            return embeddings
+            
+        except openai.RateLimitError as e:
+            print(f"OpenAI rate limit hit: {e}")
+            # Wait and retry once
+            await asyncio.sleep(2)
+            try:
+                response = self.openai_client.embeddings.create(
+                    input=texts,
+                    model=self.embedding_model
+                )
+                return [data.embedding for data in response.data]
+            except Exception as retry_e:
+                print(f"Retry failed: {retry_e}")
+                raise
+        
+        except openai.AuthenticationError as e:
+            print(f"OpenAI authentication error: {e}")
+            print("Please check your OPENAI_API_KEY in .env file")
+            raise
+        
+        except Exception as e:
+            print(f"OpenAI embedding generation failed: {e}")
+            raise
     
     def add_agent_personality(self, agent_role: str, personality_data: Dict[str, str]):
         """Add or update agent personality"""
@@ -111,7 +164,8 @@ class DynamicRAGManager:
             )
             chunks.append(chunk)
         
-        self._add_chunks_to_collection('personalities', chunks)
+        # Use asyncio.run for sync interface
+        asyncio.run(self._add_chunks_to_collection_async('personalities', chunks))
         print(f"Added {len(chunks)} personality chunks for {agent_role}")
     
     def add_brand_guidelines(self, brand_data: Dict[str, str]):
@@ -138,7 +192,7 @@ class DynamicRAGManager:
             )
             chunks.append(chunk)
         
-        self._add_chunks_to_collection('brand', chunks)
+        asyncio.run(self._add_chunks_to_collection_async('brand', chunks))
         print(f"Added {len(chunks)} brand guideline chunks")
     
     def add_industry_knowledge(self, knowledge_data: Dict[str, str]):
@@ -156,7 +210,7 @@ class DynamicRAGManager:
             )
             chunks.append(chunk)
         
-        self._add_chunks_to_collection('knowledge', chunks)
+        asyncio.run(self._add_chunks_to_collection_async('knowledge', chunks))
         print(f"Added {len(chunks)} knowledge chunks")
     
     def add_content_examples(self, examples_data: Dict[str, str]):
@@ -174,24 +228,24 @@ class DynamicRAGManager:
             )
             chunks.append(chunk)
         
-        self._add_chunks_to_collection('examples', chunks)
+        asyncio.run(self._add_chunks_to_collection_async('examples', chunks))
         print(f"Added {len(chunks)} example chunks")
     
-    def _add_chunks_to_collection(self, collection_name: str, chunks: List[ContextChunk]):
-        """Add chunks to collection with embeddings"""
+    async def _add_chunks_to_collection_async(self, collection_name: str, chunks: List[ContextChunk]):
+        """Add chunks to collection with OpenAI embeddings (async version)"""
         if not chunks:
             return
         
         collection = self.collections[collection_name]
         
-        # Generate embeddings
+        # Generate embeddings using OpenAI
         contents = [chunk.content for chunk in chunks]
-        embeddings = self.embedder.encode(contents, show_progress_bar=False)
+        embeddings = await self._generate_embeddings(contents)
         
         # Add to collection
         collection.add(
             ids=[chunk.id for chunk in chunks],
-            embeddings=embeddings.tolist(),
+            embeddings=embeddings,
             documents=contents,
             metadatas=[chunk.metadata or {} for chunk in chunks]
         )
@@ -199,7 +253,7 @@ class DynamicRAGManager:
     def get_relevant_context(self, task_description: str, agent_role: str, 
                            max_tokens: int = 200, categories: List[str] = None) -> str:
         """
-        Get relevant context for task
+        Get relevant context for task using OpenAI embeddings
         
         Args:
             task_description: What task is being performed
@@ -210,8 +264,17 @@ class DynamicRAGManager:
         if categories is None:
             categories = ['personality', 'brand', 'knowledge']
         
-        # Generate query embedding
-        query_embedding = self.embedder.encode([task_description], show_progress_bar=False)[0]
+        # Generate query embedding using OpenAI
+        try:
+            embeddings = asyncio.run(self._generate_embeddings([task_description]))
+            if not embeddings:
+                print("Failed to generate query embedding")
+                return ""
+            
+            query_embedding = embeddings[0]
+        except Exception as e:
+            print(f"Error generating query embedding: {e}")
+            return ""
         
         all_results = []
         
@@ -230,7 +293,7 @@ class DynamicRAGManager:
             try:
                 # Query collection
                 results = collection.query(
-                    query_embeddings=[query_embedding.tolist()],
+                    query_embeddings=[query_embedding],
                     n_results=2,  # Top 2 per category
                     where=where_clause
                 )
@@ -280,7 +343,7 @@ class DynamicRAGManager:
         return "\n".join(context_parts) if context_parts else ""
     
     def get_context_stats(self) -> Dict[str, Any]:
-        """Get statistics about stored contexts"""
+        """Get statistics about stored contexts and API usage"""
         stats = {}
         
         for name, collection in self.collections.items():
@@ -303,18 +366,31 @@ class DynamicRAGManager:
             except Exception as e:
                 stats[name] = {'error': str(e)}
         
-        # Add system info
+        # Add system info including cost tracking
+        estimated_daily_cost = (self.tokens_processed_today / 1000) * 0.00002
         stats['_system'] = {
-            'model': self.model_name,
-            'model_size_mb': self._get_model_size(),
-            'database_path': self.db_path
+            'embedding_provider': 'OpenAI',
+            'embedding_model': self.embedding_model,
+            'database_path': self.db_path,
+            'api_requests_today': self.embedding_requests_today,
+            'tokens_processed_today': self.tokens_processed_today,
+            'estimated_cost_today': f"${estimated_daily_cost:.6f}",
+            'cost_per_1k_tokens': "$0.00002"
         }
         
         return stats
     
     def search_contexts(self, query: str, category: str = None, limit: int = 5) -> List[Dict]:
-        """Search contexts by query"""
-        query_embedding = self.embedder.encode([query], show_progress_bar=False)[0]
+        """Search contexts by query using OpenAI embeddings"""
+        try:
+            embeddings = asyncio.run(self._generate_embeddings([query]))
+            if not embeddings:
+                return []
+            
+            query_embedding = embeddings[0]
+        except Exception as e:
+            print(f"Error generating search embedding: {e}")
+            return []
         
         collections_to_search = [category] if category else list(self.collections.keys())
         
@@ -326,7 +402,7 @@ class DynamicRAGManager:
             
             try:
                 results = self.collections[coll_name].query(
-                    query_embeddings=[query_embedding.tolist()],
+                    query_embeddings=[query_embedding],
                     n_results=limit
                 )
                 
@@ -408,8 +484,29 @@ class DynamicRAGManager:
             print(f"Error getting preview for {collection_name}: {e}")
             return []
 
+# Compatibility function for testing
+def test_openai_embeddings():
+    """Test OpenAI embeddings functionality"""
+    try:
+        client = OpenAI()
+        response = client.embeddings.create(
+            input=["Hello world", "This is a test"],
+            model="text-embedding-3-small"
+        )
+        print(f"✅ OpenAI embeddings working: {len(response.data)} embeddings generated")
+        print(f"✅ Embedding dimension: {len(response.data[0].embedding)}")
+        return True
+    except Exception as e:
+        print(f"❌ OpenAI embeddings test failed: {e}")
+        return False
+
 # Usage example and testing
 if __name__ == "__main__":
+    # Test OpenAI connection first
+    print("Testing OpenAI embeddings...")
+    if not test_openai_embeddings():
+        exit(1)
+    
     # Initialize RAG manager
     rag = DynamicRAGManager()
     
@@ -448,4 +545,4 @@ if __name__ == "__main__":
     for category, stat in stats.items():
         print(f"{category}: {stat}")
     
-    print(f"\nRAG system ready for dynamic updates!")
+    print(f"\n✅ RAG system ready with OpenAI embeddings!")

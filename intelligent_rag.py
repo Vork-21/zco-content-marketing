@@ -1,4 +1,4 @@
-# intelligent_rag.py - Real Web Search Driven RAG System with Enhanced Source Tracking
+# intelligent_rag.py - Real Web Search Driven RAG System with OpenAI Embeddings
 import os
 import json
 import asyncio
@@ -19,7 +19,7 @@ try:
     RAG_AVAILABLE = True
 except ImportError as e:
     print(f"Dynamic RAG manager not available: {e}")
-    print("Install missing dependencies: pip install chromadb sentence-transformers")
+    print("Install missing dependencies: pip install chromadb openai")
     RAG_AVAILABLE = False
     
     # Create fallback class
@@ -238,7 +238,7 @@ class WebResearcher:
                 'search_results': context.get('_raw_search_results', [])
             }
             
-            # Update RAG databases with research findings
+            # Update RAG databases with research findings (using OpenAI embeddings)
             await self._update_rag_with_research(context, task)
             
             # Reset failure counter on success
@@ -299,7 +299,8 @@ class WebResearcher:
                 'search_timestamp': datetime.now().isoformat(),
                 'research_method': 'real_web_search',
                 'total_sources': len(all_search_results),
-                'task_key': task_key
+                'task_key': task_key,
+                'embedding_provider': 'OpenAI'  # Note the change
             },
             '_raw_search_results': all_search_results  # For caching
         }
@@ -422,7 +423,8 @@ Focus on factual information from the search results. Don't add speculation."""
                 'key_statistics': analysis.get('key_statistics', ''),
                 'industry_leaders': analysis.get('industry_leaders', ''),
                 'source_count': len(all_results),
-                'research_method': 'web_search_analysis'
+                'research_method': 'web_search_analysis',
+                'embedding_provider': 'OpenAI'
             }
             
             return result, all_raw_results
@@ -479,7 +481,8 @@ Base your analysis only on information found in the search results."""
                 'communication_preferences': analysis.get('communication_preferences', ''),
                 'decision_factors': analysis.get('decision_factors', ''),
                 'source_count': len(all_results),
-                'research_method': 'web_search_analysis'
+                'research_method': 'web_search_analysis',
+                'embedding_provider': 'OpenAI'
             }
             
             return result, all_raw_results
@@ -536,7 +539,8 @@ Focus on actionable trends and strategies mentioned in the results."""
                 'timing_insights': analysis.get('timing_insights', ''),
                 'engagement_tactics': analysis.get('engagement_tactics', ''),
                 'source_count': len(all_results),
-                'research_method': 'web_search_analysis'
+                'research_method': 'web_search_analysis',
+                'embedding_provider': 'OpenAI'
             }
             
             return result, all_raw_results
@@ -598,7 +602,8 @@ Focus on actionable best practices from the search results."""
                 'recommended_tools': analysis.get('recommended_tools', ''),
                 'measurement_approaches': analysis.get('measurement_approaches', ''),
                 'source_count': len(all_results),
-                'research_method': 'web_search_analysis'
+                'research_method': 'web_search_analysis',
+                'embedding_provider': 'OpenAI'
             }
             
             return result, all_raw_results
@@ -642,7 +647,8 @@ Focus on actionable best practices from the search results."""
         result = {
             'recent_developments': recent_items,
             'source_count': len(all_results),
-            'research_method': 'web_search'
+            'research_method': 'web_search',
+            'embedding_provider': 'OpenAI'
         }
         
         return result, all_raw_results
@@ -701,7 +707,7 @@ Focus on actionable best practices from the search results."""
         return sections
     
     async def _update_rag_with_research(self, context: Dict[str, Any], task: ResearchTask):
-        """Update RAG databases with web search findings"""
+        """Update RAG databases with web search findings (now using OpenAI embeddings)"""
         try:
             # Add industry knowledge from real search data
             if 'industry_analysis' in context:
@@ -737,7 +743,7 @@ Focus on actionable best practices from the search results."""
                     }
                     self.rag_manager.add_brand_guidelines(trends_data)
             
-            print(f"Updated RAG with real search data for {task.topic}")
+            print(f"Updated RAG with real search data for {task.topic} (OpenAI embeddings)")
             
         except Exception as e:
             print(f"Failed to update RAG with search results: {e}")
@@ -798,7 +804,8 @@ Focus on actionable best practices from the search results."""
             'content_trends': self._fallback_content_trends(task),
             'research_metadata': {
                 'research_method': 'fallback_mode',
-                'note': 'Add SERPER_API_KEY for real web search'
+                'note': 'Add SERPER_API_KEY for real web search',
+                'embedding_provider': 'OpenAI'
             }
         }
     
@@ -807,7 +814,8 @@ Focus on actionable best practices from the search results."""
             'market_conditions': f"{task.topic} is an evolving field with growing opportunities",
             'key_challenges': f"{task.audience} face adoption and implementation challenges",
             'opportunities': f"Increasing demand for {task.topic} expertise and solutions",
-            'research_method': 'fallback'
+            'research_method': 'fallback',
+            'embedding_provider': 'OpenAI'
         }
     
     def _fallback_audience_context(self, task: ResearchTask) -> Dict[str, Any]:
@@ -815,7 +823,8 @@ Focus on actionable best practices from the search results."""
             'demographics': f"{task.audience} seeking practical, actionable insights",
             'content_preferences': "Professional content with clear value and implementation guidance",
             'communication_preferences': "Direct, credible, results-oriented communication",
-            'research_method': 'fallback'
+            'research_method': 'fallback',
+            'embedding_provider': 'OpenAI'
         }
     
     def _fallback_content_trends(self, task: ResearchTask) -> Dict[str, Any]:
@@ -823,14 +832,15 @@ Focus on actionable best practices from the search results."""
             'trending_formats': "Educational articles, how-to guides, case studies, thought leadership",
             'effective_strategies': "Value-first content, practical implementation guides, expert insights",
             'timing_insights': "Tuesday-Thursday optimal, 9-11 AM posting times",
-            'research_method': 'fallback'
+            'research_method': 'fallback',
+            'embedding_provider': 'OpenAI'
         }
 
 class IntelligentRAGManager:
-    """Main intelligent RAG system using real web search with enhanced source tracking"""
+    """Main intelligent RAG system using real web search with OpenAI embeddings"""
     
     def __init__(self, claude_engine):
-        # Initialize base RAG system
+        # Initialize base RAG system (now with OpenAI embeddings)
         self.base_rag = DynamicRAGManager()
         
         # Initialize web researcher with enhanced source tracking
@@ -875,7 +885,8 @@ class IntelligentRAGManager:
             'data_driven': 'Support claims with current data and industry insights',
             'practical_value': 'Provide actionable insights based on current best practices',
             'source_transparency': 'Track and provide verifiable sources for all research claims',
-            'citation_ready': 'Maintain source links and references for verification'
+            'citation_ready': 'Maintain source links and references for verification',
+            'embedding_system': 'Uses OpenAI embeddings for improved semantic understanding'
         }
         
         self.base_rag.add_brand_guidelines(brand_guidelines)
@@ -883,7 +894,7 @@ class IntelligentRAGManager:
     async def get_intelligent_context(self, task_description: str, task_type: str, 
                                     topic: str, audience: str, agent_role: str,
                                     specific_focus: str = None) -> str:
-        """Get web-search researched context for a task with source tracking"""
+        """Get web-search researched context for a task with source tracking (OpenAI embeddings)"""
         
         # Create research task
         research_task = ResearchTask(
@@ -893,10 +904,10 @@ class IntelligentRAGManager:
             specific_focus=specific_focus
         )
         
-        # Build dynamic context through web research (includes source tracking)
+        # Build dynamic context through web research (includes source tracking with OpenAI embeddings)
         research_context = await self.researcher.build_dynamic_context(research_task)
         
-        # Get relevant context from RAG (now enhanced with web search results)
+        # Get relevant context from RAG (now enhanced with web search results and OpenAI embeddings)
         rag_context = self.base_rag.get_relevant_context(
             task_description=task_description,
             agent_role=agent_role,
@@ -938,7 +949,7 @@ class IntelligentRAGManager:
             # Provide research methodology context
             metadata = research_context.get('research_metadata', {})
             if metadata.get('total_sources', 0) > 0:
-                context_parts.append(f"Research data available: {metadata['total_sources']} sources collected")
+                context_parts.append(f"Research data available: {metadata['total_sources']} sources collected (OpenAI embeddings)")
         
         # Add content trends for any role
         if 'content_trends' in research_context:
@@ -950,7 +961,7 @@ class IntelligentRAGManager:
         return " | ".join(context_parts) if context_parts else rag_context
     
     def get_context_stats(self) -> Dict[str, Any]:
-        """Get statistics about the research system including source tracking"""
+        """Get statistics about the research system including source tracking and OpenAI usage"""
         base_stats = self.base_rag.get_context_stats()
         
         # Add web search cache stats
@@ -960,6 +971,7 @@ class IntelligentRAGManager:
             'cache_duration_hours': self.researcher.cache_duration.total_seconds() / 3600,
             'total_sources_tracked': self.researcher.source_tracker.get_total_source_count(),
             'source_tracking_enabled': True,
+            'embedding_provider': 'OpenAI',
             'last_search': max([entry['timestamp'] for entry in self.researcher.research_cache.values()]).isoformat() if self.researcher.research_cache else 'No searches yet'
         }
         
